@@ -1,0 +1,222 @@
+blueprint:
+  name: Darts Scoreboard events
+  description: >-
+    Run your own actions for the events of the Darts Scoreboard app (180,
+    checkout, high finish, leg, set, match, match start, breaks, set and match
+    darts). In every action the variables `player` (name) and `value` (180
+    count of the player, or the checkout score) are available.
+  domain: automation
+  author: mxkissnr
+  source_url: https://github.com/mxkissnr/darts-scoreboard-reader/blob/main/blueprints/automation/darts_scoreboard_events.yaml
+  homeassistant:
+    min_version: "2026.7.0"
+  input:
+    source:
+      name: Source
+      icon: mdi:bullseye-arrow
+      input:
+        event_entity:
+          name: Darts Scoreboard event entity
+          selector:
+            entity:
+              domain: event
+              integration: mqtt
+        only_if:
+          name: Only when
+          description: Optional conditions, for example a "darts mode" switch that must be on.
+          default: []
+          selector:
+            condition: {}
+    scoring:
+      name: Scoring
+      icon: mdi:numeric
+      input:
+        on_180:
+          name: "180"
+          default: []
+          selector:
+            action: {}
+        on_checkout:
+          name: Checkout (every finish)
+          default: []
+          selector:
+            action: {}
+        on_high_finish:
+          name: High finish (100 and more, also runs the checkout actions)
+          default: []
+          selector:
+            action: {}
+    results:
+      name: Legs, sets and match
+      icon: mdi:trophy
+      input:
+        on_leg_won:
+          name: Leg won
+          default: []
+          selector:
+            action: {}
+        on_set_won:
+          name: Set won
+          default: []
+          selector:
+            action: {}
+        on_match_won:
+          name: Match won
+          default: []
+          selector:
+            action: {}
+    match_flow:
+      name: Match flow
+      icon: mdi:timeline-clock
+      collapsed: true
+      input:
+        on_match_started:
+          name: Match started
+          default: []
+          selector:
+            action: {}
+        on_set_dart:
+          name: Player is at a set dart
+          default: []
+          selector:
+            action: {}
+        on_match_dart:
+          name: Player is at a match dart
+          default: []
+          selector:
+            action: {}
+        on_break_started:
+          name: Break started (scoreboard gone for over a minute)
+          default: []
+          selector:
+            action: {}
+        on_break_ended:
+          name: Break ended
+          default: []
+          selector:
+            action: {}
+
+mode: queued
+max: 10
+max_exceeded: silent
+
+triggers:
+  - trigger: event.received
+    id: "180"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "180"
+  - trigger: event.received
+    id: "checkout"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "checkout"
+  - trigger: event.received
+    id: "high_finish"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "high_finish"
+  - trigger: event.received
+    id: "leg_won"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "leg_won"
+  - trigger: event.received
+    id: "set_won"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "set_won"
+  - trigger: event.received
+    id: "match_won"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "match_won"
+  - trigger: event.received
+    id: "match_started"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "match_started"
+  - trigger: event.received
+    id: "set_dart"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "set_dart"
+  - trigger: event.received
+    id: "match_dart"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "match_dart"
+  - trigger: event.received
+    id: "break_started"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "break_started"
+  - trigger: event.received
+    id: "break_ended"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "break_ended"
+
+conditions: !input only_if
+
+variables:
+  player: "{{ trigger.to_state.attributes.player | default('') }}"
+  value: "{{ trigger.to_state.attributes.value | default(0) | int(0) }}"
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: "180"
+        sequence: !input on_180
+      - conditions:
+          - condition: trigger
+            id: "checkout"
+        sequence: !input on_checkout
+      - conditions:
+          - condition: trigger
+            id: "high_finish"
+        sequence: !input on_high_finish
+      - conditions:
+          - condition: trigger
+            id: "leg_won"
+        sequence: !input on_leg_won
+      - conditions:
+          - condition: trigger
+            id: "set_won"
+        sequence: !input on_set_won
+      - conditions:
+          - condition: trigger
+            id: "match_won"
+        sequence: !input on_match_won
+      - conditions:
+          - condition: trigger
+            id: "match_started"
+        sequence: !input on_match_started
+      - conditions:
+          - condition: trigger
+            id: "set_dart"
+        sequence: !input on_set_dart
+      - conditions:
+          - condition: trigger
+            id: "match_dart"
+        sequence: !input on_match_dart
+      - conditions:
+          - condition: trigger
+            id: "break_started"
+        sequence: !input on_break_started
+      - conditions:
+          - condition: trigger
+            id: "break_ended"
+        sequence: !input on_break_ended

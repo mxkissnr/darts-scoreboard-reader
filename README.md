@@ -16,6 +16,12 @@ docker build -f darts_scoreboard/Dockerfile.test darts_scoreboard
 
 The OCR image tests need crops of real broadcasts in `darts_scoreboard/go/internal/ocr/testdata/` (`sb_<id>.png`, optional `t180_<id>.png`, and `golden.json` with the expected readings). They are not part of the repository because they come from TV broadcasts; the test skips without them.
 
+## Blueprint
+
+`blueprints/automation/darts_scoreboard_events.yaml` runs your own actions for each app event (180, checkout, high finish, leg, set, match, match start, set and match darts, breaks), with `player` and `value` as variables. Import it in Home Assistant under Settings → Automations & scenes → Blueprints → Import blueprint, with this URL:
+
+`https://github.com/mxkissnr/darts-scoreboard-reader/blob/main/blueprints/automation/darts_scoreboard_events.yaml`
+
 ## License and trademarks
 
 GPL-3.0-only, see [LICENSE](LICENSE).
