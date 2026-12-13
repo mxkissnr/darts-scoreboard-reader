@@ -1,0 +1,157 @@
+package ocr
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/draw"
+	"image/png"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
+)
+
+// Test images are 4K crops: sb_* holds x 2250.. of rows 1640..2060 (the
+// scoreboard), t180_* holds x 80.. of the same rows (the 180 tile). They are
+// pasted back at their screen position so the real layout is exercised.
+const (
+	bandY0, bandY1 = 1640, 2060
+	sbX, tileX     = 2250, 80
+)
+
+func loadPNG(t *testing.T, path string) image.Image {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return img
+}
+
+func band(t *testing.T, sb, tile string) *image.RGBA {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, bandY0, 3840, bandY1))
+	for _, p := range []struct {
+		path string
+		x    int
+	}{{sb, sbX}, {tile, tileX}} {
+		if _, err := os.Stat(p.path); p.path == "" || err != nil {
+			continue // no 180 tile image for this frame
+		}
+		src := loadPNG(t, p.path)
+		r := src.Bounds().Sub(src.Bounds().Min).Add(image.Pt(p.x, bandY0))
+		draw.Draw(img, r, src, src.Bounds().Min, draw.Src)
+	}
+	return img
+}
+
+func needTesseract(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("tesseract"); err != nil {
+		t.Skip("tesseract not installed")
+	}
+}
+
+// summary renders a reading compactly for comparison.
+// The checkout path is left out of the golden comparison: the test crops
+// start at x 2250 and cut off the left part of the path box (x 2080..), so
+// paths are covered by TestCheckout instead.
+func summary(r game.Reading, overlay, withFinish bool) string {
+	n := func(p *int) string {
+		if p == nil {
+			return "-"
+		}
+		return fmt.Sprint(*p)
+	}
+	s := fmt.Sprintf("overlay=%v", overlay)
+	if overlay {
+		for p := 0; p < 2; p++ {
+			s += fmt.Sprintf(" | %s %s/%s/%s", r.Names[p], n(r.Sets[p]), n(r.Legs[p]), n(r.Scores[p]))
+			if withFinish {
+				s += " [" + r.Finish[p] + "]"
+			}
+		}
+		s += fmt.Sprintf(" | first to %d", firstTo(r.Header))
+	}
+	if r.TileCount != nil {
+		s += fmt.Sprintf(" | tile=%d", *r.TileCount)
+	}
+	return s
+}
+
+// TestGolden reads testdata/golden.json: frame id -> expected summary. The
+// images are crops of TV broadcasts and are not in the repository; the test
+// skips without them.
+func TestGolden(t *testing.T) {
+	needTesseract(t)
+	b, err := os.ReadFile("testdata/golden.json")
+	if os.IsNotExist(err) {
+		t.Skip("no local testdata (broadcast crops are not committed)")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]string
+	if err := json.Unmarshal(b, &want); err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 0, len(want))
+	for id := range want {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		t.Run(id, func(t *testing.T) {
+			img := band(t, "testdata/sb_"+id+".png", "testdata/t180_"+id+".png")
+			r, overlay, err := NewReader().Frame(context.Background(), img, 3840, 2160)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := summary(r, overlay, false); got != want[id] {
+				t.Errorf("\n got: %s\nwant: %s", got, want[id])
+			}
+		})
+	}
+}
+
+// TestDump prints the reading of every frame in $DARTS_FRAMES; used to
+// check new captures by eye. Skipped unless the variable is set.
+func TestDump(t *testing.T) {
+	dir := os.Getenv("DARTS_FRAMES")
+	if dir == "" {
+		t.Skip("DARTS_FRAMES not set")
+	}
+	needTesseract(t)
+	files, _ := filepath.Glob(filepath.Join(dir, "sb_*.png"))
+	sort.Strings(files)
+	rd := NewReader()
+	for _, f := range files {
+		id := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "sb_"), ".png")
+		img := band(t, f, filepath.Join(dir, "t180_"+id+".png"))
+		r, overlay, err := rd.Frame(context.Background(), img, 3840, 2160)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Printf("%s %s\n", id, summary(r, overlay, true))
+	}
+}
+
+// firstTo parses the header the way the tracker does.
+func firstTo(h string) int {
+	tr := game.NewTracker()
+	r := game.Reading{Header: h}
+	tr.Update(r)
+	tr.Update(r)
+	return tr.S.FirstTo
+}

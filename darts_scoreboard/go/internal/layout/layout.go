@@ -1,0 +1,72 @@
+// Package layout holds the screen positions of the scoreboard fields.
+//
+// Coordinates were measured on 3840x2160 captures of the world-feed darts
+// graphic (bottom-right scoreboard, bottom-left 180 tile). They are scaled
+// to the real screen size, so a 1080p output works too.
+package layout
+
+import "image"
+
+// RefW and RefH are the reference resolution the rectangles are given in.
+const (
+	RefW = 3840
+	RefH = 2160
+)
+
+// Kind decides how a field is read.
+type Kind int
+
+const (
+	Digits Kind = iota // a number such as a score, set or leg count
+	Text               // a player name
+	Finish             // a checkout path such as "T20 D6" or a dart count
+)
+
+// Field is one area of the screen.
+type Field struct {
+	Name string
+	Kind Kind
+	R    image.Rectangle // in reference coordinates
+}
+
+// Row bands of the two player lines.
+var rows = [2][2]int{{1785, 1850}, {1880, 1945}}
+
+func row(p int, x0, x1 int) image.Rectangle {
+	return image.Rect(x0, rows[p][0], x1, rows[p][1])
+}
+
+// Fields returns every field read from a frame, per player where it applies.
+func Fields() []Field {
+	var f []Field
+	for p, n := range []string{"p1", "p2"} {
+		f = append(f,
+			Field{n + "_name", Text, image.Rect(2605, rows[p][0]-5, 3150, rows[p][1]+5)},
+			Field{n + "_sets", Digits, row(p, 3290, 3365)},
+			Field{n + "_legs", Digits, row(p, 3400, 3490)},
+			Field{n + "_score", Digits, row(p, 3515, 3655)},
+			Field{n + "_finish", Finish, row(p, 2080, 2575)},
+		)
+	}
+	f = append(f,
+		Field{"header", Text, image.Rect(2605, 1695, 3260, 1755)},
+		Field{"tile_count", Digits, image.Rect(220, 1750, 620, 1920)},
+		Field{"tile_label", Text, image.Rect(220, 1920, 580, 2000)},
+	)
+	return f
+}
+
+// Panels used to decide whether the scoreboard is on screen: the light
+// name panel and the dark number panel.
+var (
+	NamePanel   = image.Rect(2620, 1872, 3200, 1950)
+	NumberPanel = image.Rect(3300, 1780, 3640, 1950)
+)
+
+// Band is the row range that must be captured to cover every field.
+var Band = image.Rect(0, 1640, RefW, 2060)
+
+// Scale converts a reference rectangle to a screen of size w x h.
+func Scale(r image.Rectangle, w, h int) image.Rectangle {
+	return image.Rect(r.Min.X*w/RefW, r.Min.Y*h/RefH, r.Max.X*w/RefW, r.Max.Y*h/RefH)
+}

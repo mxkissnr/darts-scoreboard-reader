@@ -1,0 +1,7 @@
+# The Dockerfile pins its own base images (no ARG BUILD_FROM), so this file
+# only carries the OCI labels.
+labels:
+  org.opencontainers.image.title: "Darts Scoreboard"
+  org.opencontainers.image.description: "Reads the darts scoreboard from an Android TV device and publishes it to Home Assistant over MQTT"
+  org.opencontainers.image.source: "https://github.com/mxkissnr/darts-scoreboard-reader"
+  org.opencontainers.image.licenses: "GPL-3.0-only"

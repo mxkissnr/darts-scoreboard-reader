@@ -1,0 +1,23 @@
+# darts-scoreboard-reader
+
+> **Work in progress.** This app is experimental: field positions fit one scoreboard graphic, readings can be wrong, and entities and events may still change without notice.
+
+Home Assistant app that reads the darts scoreboard from an Android TV device over adb and publishes scores and events (180, checkout, leg/set/match won) over MQTT discovery.
+
+See [darts_scoreboard/DOCS.md](darts_scoreboard/DOCS.md).
+
+## Development
+
+Go code lives in `darts_scoreboard/go`. `go test ./...` runs the logic tests; the tests that read real scoreboard images need tesseract and skip without it. OCR output differs between tesseract versions, so run them against the version the app ships:
+
+```sh
+docker build -f darts_scoreboard/Dockerfile.test darts_scoreboard
+```
+
+The OCR image tests need crops of real broadcasts in `darts_scoreboard/go/internal/ocr/testdata/` (`sb_<id>.png`, optional `t180_<id>.png`, and `golden.json` with the expected readings). They are not part of the repository because they come from TV broadcasts; the test skips without them.
+
+## License and trademarks
+
+GPL-3.0-only, see [LICENSE](LICENSE).
+
+This project is not affiliated with, endorsed by or connected to Zattoo, NVIDIA, Sky, the PDC or any broadcaster. All names and trademarks belong to their owners and are used only to describe compatibility.

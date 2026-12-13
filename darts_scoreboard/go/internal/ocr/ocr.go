@@ -1,0 +1,274 @@
+// Package ocr turns scoreboard field images into text with tesseract.
+package ocr
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
+)
+
+// Whitelists per field kind keep tesseract from guessing letters in numbers.
+var whitelist = map[layout.Kind]string{
+	layout.Digits: "0123456789",
+	layout.Text:   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-'. ()0123456789",
+	layout.Finish: "TDBul0123456789 ",
+}
+
+// Page segmentation modes: 7 (one text line) for names and paths, 8 (one
+// word) for numbers. On 482 captured score fields, mode 7 read a bold "41"
+// as "1" in 7 of 9 frames; mode 8 read it right in 8 of 9 and matched or
+// beat every other setting tried.
+var psm = map[layout.Kind]string{
+	layout.Digits: "8",
+	layout.Text:   "7",
+	layout.Finish: "7",
+}
+
+// Reader runs tesseract and skips fields whose pixels did not change.
+type Reader struct {
+	cache map[string]cached
+}
+
+type cached struct {
+	bin  []bool
+	w, h int
+	text string
+}
+
+// NewReader returns a Reader with an empty cache.
+func NewReader() *Reader { return &Reader{cache: map[string]cached{}} }
+
+// Read returns the raw text of one field. r is in screen coordinates.
+func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r image.Rectangle) (string, error) {
+	bin, w, h := binarize(img, r)
+	if c, ok := rd.cache[f.Name]; ok && c.w == w && c.h == h && similar(c.bin, bin) {
+		return c.text, nil
+	}
+	full := toImage(bin, w, h)
+	text, err := tesseract(ctx, full, whitelist[f.Kind], psm[f.Kind])
+	if err != nil {
+		return "", err
+	}
+	if f.Kind == layout.Digits {
+		// Two pixels of video noise can turn a bold "41" into "4". A number
+		// counts only when a second reading at half size agrees.
+		again, err := tesseract(ctx, half(full), whitelist[f.Kind], psm[f.Kind])
+		if err != nil {
+			return "", err
+		}
+		if again != text {
+			text = ""
+		}
+	}
+	rd.cache[f.Name] = cached{bin: bin, w: w, h: h, text: text}
+	return text, nil
+}
+
+// binarize converts the area to black text on white. Light text on a dark
+// panel is inverted first; the threshold is Otsu's.
+func binarize(img image.Image, r image.Rectangle) ([]bool, int, int) {
+	r = r.Intersect(img.Bounds())
+	w, h := r.Dx(), r.Dy()
+	lum := make([]uint8, w*h)
+	var hist [256]int
+	var sum int
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			l := Luma(img.At(r.Min.X+x, r.Min.Y+y))
+			lum[y*w+x] = l
+			hist[l]++
+			sum += int(l)
+		}
+	}
+	t := otsu(hist, w*h)
+	invert := w*h > 0 && sum/(w*h) < 128
+	bin := make([]bool, w*h) // true = ink
+	for i, l := range lum {
+		bin[i] = (l > t) == invert
+	}
+	return bin, w, h
+}
+
+// Luma is the Rec. 601 brightness of a colour, 0..255.
+func Luma(c color.Color) uint8 {
+	r, g, b, _ := c.RGBA()
+	return uint8((299*(r>>8) + 587*(g>>8) + 114*(b>>8)) / 1000)
+}
+
+func otsu(hist [256]int, n int) uint8 {
+	var sumAll float64
+	for i, c := range hist {
+		sumAll += float64(i * c)
+	}
+	var sumB, wB, best float64
+	var t uint8
+	for i, c := range hist {
+		wB += float64(c)
+		if wB == 0 {
+			continue
+		}
+		wF := float64(n) - wB
+		if wF == 0 {
+			break
+		}
+		sumB += float64(i * c)
+		mB, mF := sumB/wB, (sumAll-sumB)/wF
+		if v := wB * wF * (mB - mF) * (mB - mF); v > best {
+			best, t = v, uint8(i)
+		}
+	}
+	return t
+}
+
+// similar reports whether at most 1 % of the pixels differ, so video noise
+// does not trigger a new tesseract run.
+func similar(a, b []bool) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	diff := 0
+	for i := range a {
+		if a[i] != b[i] {
+			diff++
+		}
+	}
+	return diff*100 <= len(a)
+}
+
+const pad = 12
+
+// half scales an image down by two, averaging each 2x2 block.
+func half(g *image.Gray) *image.Gray {
+	b := g.Bounds()
+	h := image.NewGray(image.Rect(0, 0, b.Dx()/2, b.Dy()/2))
+	for y := 0; y < h.Rect.Dy(); y++ {
+		for x := 0; x < h.Rect.Dx(); x++ {
+			sum := int(g.GrayAt(2*x, 2*y).Y) + int(g.GrayAt(2*x+1, 2*y).Y) +
+				int(g.GrayAt(2*x, 2*y+1).Y) + int(g.GrayAt(2*x+1, 2*y+1).Y)
+			h.SetGray(x, y, color.Gray{Y: uint8(sum / 4)})
+		}
+	}
+	return h
+}
+
+func toImage(bin []bool, w, h int) *image.Gray {
+	g := image.NewGray(image.Rect(0, 0, w+2*pad, h+2*pad))
+	for i := range g.Pix {
+		g.Pix[i] = 0xff
+	}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if bin[y*w+x] {
+				g.SetGray(x+pad, y+pad, color.Gray{})
+			}
+		}
+	}
+	return g
+}
+
+func tesseract(ctx context.Context, img image.Image, allow, mode string) (string, error) {
+	var in bytes.Buffer
+	if err := png.Encode(&in, img); err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "tesseract", "stdin", "stdout", "--psm", mode, "-l", "eng",
+		"-c", "tessedit_char_whitelist="+allow)
+	cmd.Stdin = &in
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("tesseract: %w: %s", err, strings.TrimSpace(errb.String()))
+	}
+	return strings.TrimSpace(out.String()), nil
+}
+
+var (
+	seedRe   = regexp.MustCompile(`\s*\(.*$`)
+	finishRe = regexp.MustCompile(`^((T|D)?\d{1,2}|BULL|25)( ((T|D)?\d{1,2}|BULL|25)){0,2}$`)
+	spaceRe  = regexp.MustCompile(`\s+`)
+)
+
+// Number parses a digits field; ok is false for empty or garbled text.
+func Number(s string) (int, bool) {
+	s = strings.ReplaceAll(s, " ", "")
+	if s == "" || len(s) > 3 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s)
+	return n, err == nil
+}
+
+// Name cleans a player name: drops the seeding "(18)" and stray characters.
+func Name(s string) string {
+	s = seedRe.ReplaceAllString(s, "")
+	s = strings.Trim(spaceRe.ReplaceAllString(s, " "), " -.'")
+	letters := 0
+	for _, c := range s {
+		switch {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z':
+			letters++
+		case c == ' ', c == '-', c == '\'', c == '.':
+		default:
+			return "" // digits or brackets left over: garbage
+		}
+	}
+	if letters < 3 {
+		return ""
+	}
+	return s
+}
+
+// Checkout returns the checkout path shown in the box, or "" when the box
+// shows something else. The box sits next to the pink dart counter, whose
+// digit is sometimes read as a leading number, so a path must add up to the
+// player's score; if it does not, the first token is dropped once.
+func Checkout(s string, score *int) string {
+	s = strings.ToUpper(strings.TrimSpace(spaceRe.ReplaceAllString(s, " ")))
+	if !strings.ContainsAny(s, "TDB") {
+		return ""
+	}
+	toks := strings.Fields(s)
+	for drop := 0; drop <= 1 && drop < len(toks); drop++ {
+		path := strings.Join(toks[drop:], " ")
+		if !finishRe.MatchString(path) {
+			continue
+		}
+		if score == nil || pathValue(toks[drop:]) == *score {
+			return path
+		}
+	}
+	return ""
+}
+
+// pathValue adds up a checkout path such as T20 D6 (60 + 12).
+func pathValue(toks []string) int {
+	sum := 0
+	for _, t := range toks {
+		switch {
+		case t == "BULL":
+			sum += 50
+		case strings.HasPrefix(t, "T"):
+			n, _ := strconv.Atoi(t[1:])
+			sum += 3 * n
+		case strings.HasPrefix(t, "D"):
+			n, _ := strconv.Atoi(t[1:])
+			sum += 2 * n
+		default:
+			n, _ := strconv.Atoi(t)
+			sum += n
+		}
+	}
+	return sum
+}

@@ -1,0 +1,84 @@
+package game
+
+import "time"
+
+// Match phases, for the Home Assistant phase sensor.
+const (
+	PhaseOff      = "off"      // no watched app in front
+	PhasePlaying  = "playing"  // scoreboard on screen
+	PhaseBreak    = "break"    // scoreboard gone for a while during a match
+	PhaseFinished = "finished" // match won, until the next pair shows up
+)
+
+// Phases lists every phase.
+var Phases = []string{PhaseOff, PhasePlaying, PhaseBreak, PhaseFinished}
+
+// breakAfter is how long the scoreboard must be gone before it counts as a
+// break; replays and close-ups hide it for a few seconds all the time.
+const breakAfter = 60 * time.Second
+
+func (t *Tracker) phase(r Reading) []Event {
+	s := &t.S
+	// The 180 tile is match coverage too, even with the scoreboard hidden.
+	if r.Overlay || r.TileCount != nil {
+		t.lastOverlay = t.now()
+	}
+	switch s.Phase {
+	case PhaseOff:
+		if r.Overlay && t.pair != ([2]string{}) {
+			s.Phase = PhasePlaying
+		}
+	case PhasePlaying:
+		if !r.Overlay && t.now().Sub(t.lastOverlay) > breakAfter {
+			s.Phase = PhaseBreak
+			return []Event{{Type: EvBreak}}
+		}
+	case PhaseBreak:
+		if r.Overlay {
+			s.Phase = PhasePlaying
+			return []Event{{Type: EvBreakEnd}}
+		}
+	}
+	return nil
+}
+
+// Off marks that no watched app is in front (TV off, other app).
+func (t *Tracker) Off() {
+	t.S.Phase = PhaseOff
+}
+
+// finishes updates OnFinish and reports a set or match dart when a player
+// reaches a checkout in the deciding leg.
+func (t *Tracker) finishes() []Event {
+	s := &t.S
+	var ev []Event
+	for p := 0; p < 2; p++ {
+		sc := s.Scores[p]
+		on := t.known[key("score", p)] && sc >= 2 && sc <= 170 && !noCheckout[sc]
+		if on && !s.OnFinish[p] {
+			if typ := t.decider(p); typ != "" {
+				ev = append(ev, Event{Type: typ, Player: s.Names[p], Value: sc})
+			}
+		}
+		s.OnFinish[p] = on
+	}
+	return ev
+}
+
+// decider says whether winning the current leg would win the set or match.
+func (t *Tracker) decider(p int) string {
+	s := t.S
+	if t.known[key("sets", p)] {
+		if s.Legs[p] != t.legsPerSet-1 {
+			return ""
+		}
+		if s.FirstTo > 0 && s.Sets[p] == s.FirstTo-1 {
+			return EvMatchDart
+		}
+		return EvSetDart
+	}
+	if s.FirstTo > 0 && t.known[key("legs", p)] && s.Legs[p] == s.FirstTo-1 {
+		return EvMatchDart
+	}
+	return ""
+}

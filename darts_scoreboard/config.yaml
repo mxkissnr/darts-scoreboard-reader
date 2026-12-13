@@ -1,0 +1,33 @@
+name: "Darts Scoreboard"
+version: "0.1.0"
+slug: "darts_scoreboard"
+# Work in progress: Home Assistant shows an "experimental" badge.
+stage: experimental
+description: "Reads the darts scoreboard from an Android TV device and publishes scores, 180s and checkouts to Home Assistant over MQTT."
+url: "https://github.com/mxkissnr/darts-scoreboard-reader"
+# Private phase: no `image:` key, so Home Assistant builds the app locally
+# from the Dockerfile. Switch to prebuilt GHCR images when the repo goes
+# public.
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+init: false
+# hassio_api: read the broker from the Supervisor's /services/mqtt.
+# "need": the app has no other output than MQTT.
+hassio_api: true
+services:
+  - mqtt:need
+options:
+  shield_host: ""
+  interval_seconds: 1
+  apps:
+    - com.zattoo.player
+  debug_logging: false
+schema:
+  shield_host: str
+  interval_seconds: float(0.5,10)
+  apps:
+    - str
+  debug_logging: bool

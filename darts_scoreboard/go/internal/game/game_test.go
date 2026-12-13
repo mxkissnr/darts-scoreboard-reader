@@ -1,0 +1,267 @@
+package game
+
+import (
+	"reflect"
+	"testing"
+	"time"
+)
+
+func ip(n int) *int { return &n }
+
+// frame builds a reading with both players visible.
+func frame(s1, s2, l1, l2, set1, set2 int) Reading {
+	return Reading{
+		Names:   [2]string{"Anderson", "Van der Velde"},
+		Sets:    [2]*int{ip(set1), ip(set2)},
+		Legs:    [2]*int{ip(l1), ip(l2)},
+		Scores:  [2]*int{ip(s1), ip(s2)},
+		Header:  "Round 1 - First to 3",
+		Overlay: true,
+	}
+}
+
+// feed sends every reading twice (values are accepted on the second read)
+// and collects the events, leaving out visits and match starts, which
+// TestVisitsAndStart covers.
+func feed(t *Tracker, rs ...Reading) []Event {
+	var ev []Event
+	for _, e := range feedAll(t, rs...) {
+		if e.Type != EvVisit && e.Type != EvStarted {
+			ev = append(ev, e)
+		}
+	}
+	return ev
+}
+
+func feedAll(t *Tracker, rs ...Reading) []Event {
+	var ev []Event
+	for _, r := range rs {
+		ev = append(ev, t.Update(r)...)
+		ev = append(ev, t.Update(r)...)
+	}
+	return ev
+}
+
+func types(ev []Event) []string {
+	var s []string
+	for _, e := range ev {
+		s = append(s, e.Type)
+	}
+	return s
+}
+
+func TestOneFrameIsNotEnough(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0))
+	if ev := tr.Update(frame(321, 501, 0, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("single reading produced events: %v", ev)
+	}
+	if ev := tr.Update(frame(321, 501, 0, 0, 0, 0)); !reflect.DeepEqual(types(ev), []string{EvVisit, Ev180}) {
+		t.Fatalf("got %v, want a 180", ev)
+	}
+}
+
+func Test180(t *testing.T) {
+	tr := NewTracker()
+	ev := feed(tr, frame(501, 501, 0, 0, 0, 0), frame(321, 501, 0, 0, 0, 0), frame(321, 441, 0, 0, 0, 0))
+	if !reflect.DeepEqual(ev, []Event{{Type: Ev180, Player: "Anderson", Value: 1}}) {
+		t.Fatalf("got %v", ev)
+	}
+}
+
+func TestMissedVisitsGiveNo180(t *testing.T) {
+	tr := NewTracker()
+	// Two visits of 100 and 80 while the scoreboard was hidden.
+	if ev := feed(tr, frame(501, 501, 0, 0, 0, 0), frame(321+0, 501, 0, 0, 0, 0)); len(ev) != 1 {
+		t.Fatalf("setup: %v", ev)
+	}
+	if ev := feed(tr, frame(101, 501, 0, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("delta 220 must not count: %v", ev)
+	}
+}
+
+func TestCheckoutAndLeg(t *testing.T) {
+	tr := NewTracker()
+	ev := feed(tr,
+		frame(501, 501, 0, 0, 0, 0),
+		frame(121, 200, 0, 0, 0, 0),
+		// Graphic shows the new leg: both back to 501, legs moved.
+		frame(501, 501, 1, 0, 0, 0),
+	)
+	want := []Event{
+		{Type: EvCheckout, Player: "Anderson", Value: 121},
+		{Type: EvHighFinish, Player: "Anderson", Value: 121},
+		{Type: EvLegWon, Player: "Anderson"},
+	}
+	if !reflect.DeepEqual(ev, want) {
+		t.Fatalf("got %v, want %v", ev, want)
+	}
+}
+
+func TestCheckoutWhenScoresResetBeforeLegs(t *testing.T) {
+	tr := NewTracker()
+	ev := feed(tr,
+		frame(501, 501, 0, 0, 0, 0),
+		frame(40, 200, 0, 0, 0, 0),
+		frame(501, 501, 0, 0, 0, 0), // scores reset first
+		frame(501, 501, 1, 0, 0, 0), // then the leg counter
+	)
+	want := []Event{{Type: EvCheckout, Player: "Anderson", Value: 40}, {Type: EvLegWon, Player: "Anderson"}}
+	if !reflect.DeepEqual(ev, want) {
+		t.Fatalf("got %v, want %v", ev, want)
+	}
+}
+
+func TestSetAndMatch(t *testing.T) {
+	tr := NewTracker()
+	ev := feed(tr,
+		frame(501, 501, 2, 0, 2, 0),
+		frame(32, 100, 2, 0, 2, 0),
+		frame(501, 501, 0, 0, 3, 0),
+	)
+	got := types(ev)
+	want := []string{EvMatchDart, EvSetWon, EvMatchWon, EvCheckout, EvLegWon}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestTileCatchesMissed180Once(t *testing.T) {
+	tr := NewTracker()
+	clock := time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
+	tile := func(n int) Reading { return Reading{TileCount: ip(n)} }
+	hidden := Reading{}
+
+	// A 180 read from the score, then the tile: counted once.
+	ev := feed(tr, frame(501, 501, 0, 0, 0, 0), frame(501, 321, 0, 0, 0, 0), tile(3), hidden)
+	if !reflect.DeepEqual(ev, []Event{{Type: Ev180, Player: "Van der Velde", Value: 1}}) {
+		t.Fatalf("got %v", ev)
+	}
+
+	// Van der Velde scores 60 on screen, then the scoreboard misses his
+	// next 180 and only the tile shows (with a stale number).
+	clock = clock.Add(2 * time.Minute)
+	ev = feed(tr, frame(501, 261, 0, 0, 0, 0), tile(3))
+	if !reflect.DeepEqual(ev, []Event{{Type: Ev180, Player: "Van der Velde", Value: 2}}) {
+		t.Fatalf("got %v", ev)
+	}
+	// The tile staying on screen is not a new 180.
+	clock = clock.Add(2 * time.Minute)
+	if ev = feed(tr, tile(3)); len(ev) != 0 {
+		t.Fatalf("got %v", ev)
+	}
+}
+
+func TestNewMatchResetsCounters(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0), frame(321, 501, 0, 0, 0, 0))
+	r := frame(501, 501, 0, 0, 0, 0)
+	r.Names[0] = "Littler"
+	feed(tr, r)
+	if tr.S.Count180 != [2]int{} {
+		t.Fatalf("180 counter not reset: %v", tr.S.Count180)
+	}
+}
+
+func TestRulesRejectMisreads(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0), frame(141, 501, 0, 0, 0, 0))
+	// 141 misread as 441 (score up, not a start value) and as 1 (no visit
+	// leaves 1): both ignored.
+	if ev := feed(tr, frame(441, 501, 0, 0, 0, 0), frame(1, 501, 0, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("got %v", ev)
+	}
+	if tr.S.Scores[0] != 141 {
+		t.Fatalf("score %d, want 141 kept", tr.S.Scores[0])
+	}
+	// Legs jumping from 0 to 4 is a misread too.
+	if ev := feed(tr, frame(141, 501, 4, 0, 0, 0)); len(ev) != 0 || tr.S.Legs[0] != 0 {
+		t.Fatalf("got %v, legs %d", ev, tr.S.Legs[0])
+	}
+}
+
+func TestBogeyNumberIsNoCheckout(t *testing.T) {
+	tr := NewTracker()
+	// 169 cannot be checked out, so a leg won from there means the real
+	// last score was missed: report the leg but no checkout value.
+	ev := feed(tr, frame(501, 501, 0, 0, 0, 0), frame(169, 300, 0, 0, 0, 0), frame(501, 501, 1, 0, 0, 0))
+	if !reflect.DeepEqual(types(ev), []string{EvLegWon}) {
+		t.Fatalf("got %v", ev)
+	}
+}
+
+func TestLegsOnlyMatch(t *testing.T) {
+	tr := NewTracker()
+	leg := func(s1, l1 int) Reading {
+		r := frame(s1, 501, l1, 0, 0, 0)
+		r.Sets = [2]*int{}
+		r.Header = "Quarter-final - First to 6"
+		return r
+	}
+	ev := feed(tr, leg(501, 5), leg(36, 5), leg(501, 6))
+	if !reflect.DeepEqual(types(ev), []string{EvMatchDart, EvMatchWon, EvCheckout, EvLegWon}) {
+		t.Fatalf("got %v", types(ev))
+	}
+}
+
+func TestVisitsAndStart(t *testing.T) {
+	tr := NewTracker()
+	ev := feedAll(tr, frame(501, 501, 0, 0, 0, 0), frame(441, 501, 0, 0, 0, 0), frame(441, 401, 0, 0, 0, 0))
+	want := []Event{
+		{Type: EvStarted, Player: "Anderson vs Van der Velde"},
+		{Type: EvVisit, Player: "Anderson", Value: 60},
+		{Type: EvVisit, Player: "Van der Velde", Value: 100},
+	}
+	if !reflect.DeepEqual(ev, want) {
+		t.Fatalf("got %v", ev)
+	}
+	if tr.S.NextThrower() != 0 {
+		t.Fatalf("next thrower %d, want 0", tr.S.NextThrower())
+	}
+}
+
+func TestSetDart(t *testing.T) {
+	tr := NewTracker()
+	// 2 legs up in a first-to-3-legs set, not yet on the match.
+	ev := feed(tr, frame(501, 501, 2, 0, 0, 0), frame(200, 501, 2, 0, 0, 0), frame(96, 501, 2, 0, 0, 0))
+	if !reflect.DeepEqual(ev, []Event{{Type: EvSetDart, Player: "Anderson", Value: 96}}) {
+		t.Fatalf("got %v", ev)
+	}
+	// Staying on a finish is not a new set dart.
+	if ev := feed(tr, frame(40, 501, 2, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("got %v", ev)
+	}
+}
+
+func TestPhases(t *testing.T) {
+	tr := NewTracker()
+	clock := time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
+	hidden := Reading{}
+
+	feed(tr, frame(501, 501, 0, 0, 0, 0))
+	if tr.S.Phase != PhasePlaying {
+		t.Fatalf("phase %s", tr.S.Phase)
+	}
+	// A short replay is no break.
+	clock = clock.Add(20 * time.Second)
+	if ev := feed(tr, hidden); len(ev) != 0 || tr.S.Phase != PhasePlaying {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+	clock = clock.Add(50 * time.Second)
+	if ev := feed(tr, hidden); !reflect.DeepEqual(types(ev), []string{EvBreak}) {
+		t.Fatalf("got %v", ev)
+	}
+	if ev := feed(tr, frame(501, 501, 0, 0, 0, 0)); !reflect.DeepEqual(types(ev), []string{EvBreakEnd}) {
+		t.Fatalf("got %v", ev)
+	}
+	tr.Off()
+	if tr.S.Phase != PhaseOff {
+		t.Fatalf("phase %s", tr.S.Phase)
+	}
+	feed(tr, frame(501, 501, 0, 0, 0, 0))
+	if tr.S.Phase != PhasePlaying {
+		t.Fatalf("phase after Off %s", tr.S.Phase)
+	}
+}

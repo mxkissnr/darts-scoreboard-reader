@@ -1,0 +1,67 @@
+# Darts Scoreboard
+
+Reads the on-screen darts scoreboard from an Android TV device (for example an NVIDIA Shield) and publishes it to Home Assistant over MQTT. No app runs on the TV device: screenshots are taken over adb.
+
+## What you get
+
+One device, **Darts Scoreboard**, with:
+
+| Entity | Content |
+|---|---|
+| `sensor.darts_scoreboard_p1_name` / `p2_name` | Player names |
+| `sensor.darts_scoreboard_p1_score` / `p2_score` | Points remaining |
+| `sensor.darts_scoreboard_p1_sets`, `_legs` | Sets and legs |
+| `sensor.darts_scoreboard_p1_finish` | Checkout path shown on screen, e.g. `T20 D6` |
+| `sensor.darts_scoreboard_p1_180s` | 180s in this match |
+| `sensor.darts_scoreboard_last_thrower` / `next_thrower` | Player whose score changed last / the other one |
+| `sensor.darts_scoreboard_phase` | `off` (no watched app in front), `playing`, `break` (scoreboard gone for over a minute during a match), `finished` (match won) |
+| `binary_sensor.darts_scoreboard_p1_on_finish` | Score can be checked out (170 or less, no bogey number) |
+| `binary_sensor.darts_scoreboard_overlay` | Scoreboard currently on screen |
+| `event.darts_scoreboard_event` | see below, each with `player` and `value` |
+
+Events:
+
+| Event | When | `value` |
+|---|---|---|
+| `match_started` | A new pair of players shows up (also when the app starts during a match); `player` is "A vs B" | |
+| `visit` | A player's score dropped | points scored |
+| `180` | A visit of 180 (or the 180 graphic when the score change was missed) | player's 180s this match |
+| `set_dart` / `match_dart` | A player gets on a finish in a leg that would win the set / match | score left |
+| `checkout` | Leg won; the score the winner had left | checkout |
+| `high_finish` | Checkout of 100 or more | checkout |
+| `leg_won`, `set_won`, `match_won` | Counters moved; the match format ("First to 3") comes from the scoreboard header | sets for `set_won` |
+| `break_started` / `break_ended` | Scoreboard gone for over a minute during a match / back | |
+
+Example automation trigger:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.darts_scoreboard_event
+conditions:
+  - condition: state
+    entity_id: event.darts_scoreboard_event
+    attribute: event_type
+    state: "180"
+```
+
+## Setup
+
+1. Install the Mosquitto broker app. The broker address and credentials are taken from Home Assistant automatically.
+2. On the TV device: Settings → Device Preferences → About → press *Build* seven times, then Developer options → turn on **Network debugging**. Note the IP address shown there.
+3. Set **TV device address** to that IP address and start the app.
+4. The TV asks once to allow debugging from this computer: choose *Always allow*.
+
+## How it works
+
+- Every few seconds the app checks which app is in front. Only while one of the **watched apps** is open does it capture the screen.
+- A capture reads only the screen rows that contain the scoreboard (about 0.7 s at 4K).
+- Fields are read with tesseract. A value only counts after two identical readings in a row.
+- A 180 is a score drop of exactly 180, or the 180 graphic appearing when the drop itself was missed.
+- A checkout is a leg won; its value is the score the winner had left.
+
+The field positions fit the scoreboard graphic used at the 2027 world championship. Other tournaments may use a different graphic.
+
+## Security
+
+Network debugging gives full control over the TV device to anyone on the network who can reach port 5555 and is allowed on the TV. Allow only the Home Assistant host to reach that port (firewall rule) and only ever accept the prompt for this app.

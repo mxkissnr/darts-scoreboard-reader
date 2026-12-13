@@ -1,0 +1,13 @@
+configuration:
+  shield_host:
+    name: TV device address
+    description: IP address of the Android TV device (port 5555 is added when missing). Network debugging must be on.
+  interval_seconds:
+    name: Capture interval
+    description: Seconds between two screen captures while a watched app is open.
+  apps:
+    name: Watched apps
+    description: Package names of the apps to read the scoreboard from. Capture pauses while any other app is in front.
+  debug_logging:
+    name: Debug logging
+    description: Log every frame reading.

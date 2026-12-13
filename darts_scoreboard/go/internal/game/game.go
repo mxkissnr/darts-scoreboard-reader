@@ -1,0 +1,285 @@
+// Package game turns successive scoreboard readings into match state and
+// events (180, checkout, leg/set/match won).
+package game
+
+import (
+	"regexp"
+	"strconv"
+	"time"
+)
+
+// Reading is what one frame showed. A field that could not be read is nil
+// (numbers) or "" (text).
+type Reading struct {
+	Names     [2]string
+	Sets      [2]*int
+	Legs      [2]*int
+	Scores    [2]*int
+	Finish    [2]string
+	TileCount *int // the "Match 180s" tile, nil when not shown
+	Header    string
+	Overlay   bool // the scoreboard graphic was on screen
+}
+
+// State is the accepted match state.
+type State struct {
+	Names  [2]string
+	Sets   [2]int
+	Legs   [2]int
+	Scores [2]int
+	Finish [2]string
+	// LastThrower is the player whose score dropped last, -1 before any.
+	LastThrower int
+	FirstTo     int
+	Count180    [2]int
+	TileCount   int
+	// Phase is off, playing, break or finished (see phase.go).
+	Phase string
+	// OnFinish is true while a player's score can be checked out.
+	OnFinish [2]bool
+}
+
+// NextThrower is the player expected at the oche, -1 when unknown.
+func (s State) NextThrower() int {
+	if s.LastThrower < 0 {
+		return -1
+	}
+	return 1 - s.LastThrower
+}
+
+// Event is one thing that happened, published to Home Assistant.
+type Event struct {
+	Type   string `json:"event_type"`
+	Player string `json:"player,omitempty"`
+	Value  int    `json:"value,omitempty"`
+}
+
+// Event types.
+const (
+	Ev180        = "180"
+	EvCheckout   = "checkout"
+	EvHighFinish = "high_finish"
+	EvLegWon     = "leg_won"
+	EvSetWon     = "set_won"
+	EvMatchWon   = "match_won"
+	EvVisit      = "visit"
+	EvSetDart    = "set_dart"
+	EvMatchDart  = "match_dart"
+	EvStarted    = "match_started"
+	EvBreak      = "break_started"
+	EvBreakEnd   = "break_ended"
+)
+
+// EventTypes lists every type, for the Home Assistant event entity.
+var EventTypes = []string{Ev180, EvCheckout, EvHighFinish, EvLegWon, EvSetWon, EvMatchWon,
+	EvVisit, EvSetDart, EvMatchDart, EvStarted, EvBreak, EvBreakEnd}
+
+// Tracker accepts a value only after it was read in two frames in a row,
+// then compares accepted values to find events.
+type Tracker struct {
+	S State
+
+	pending map[string]string
+	known   map[string]bool
+	last180 time.Time
+	now     func() time.Time
+	// lastLow is each player's last accepted score in checkout range. It
+	// survives the reset to 501 that may show before the leg counter moves.
+	lastLow    [2]int
+	tileShown  bool
+	lastSetWon time.Time
+	// pair is the confirmed player pair; a new pair starts a new match.
+	pair [2]string
+	// legsPerSet is learned from the first set won; 3 until then.
+	legsPerSet  int
+	lastOverlay time.Time
+}
+
+// NewTracker returns an empty tracker.
+func NewTracker() *Tracker {
+	return &Tracker{S: State{LastThrower: -1, Phase: PhaseOff}, pending: map[string]string{}, known: map[string]bool{}, now: time.Now, legsPerSet: 3}
+}
+
+// stable records a raw value and reports whether it is now confirmed and
+// differs from the previous confirmed one.
+func (t *Tracker) stable(key, v string) bool {
+	prev, seen := t.pending[key]
+	t.pending[key] = v
+	return seen && prev == v
+}
+
+// maxCount bounds sets and legs; larger readings are OCR noise.
+const maxCount = 13
+
+// startScores are the values a leg starts from.
+var startScores = map[int]bool{301: true, 501: true, 701: true, 1001: true}
+
+// noCheckout are the scores of 170 and below that no three darts can finish
+// (last dart a double), the "bogey numbers".
+var noCheckout = map[int]bool{159: true, 162: true, 163: true, 165: true, 166: true, 168: true, 169: true}
+
+var firstToRe = regexp.MustCompile(`(?i)first\s*to\s*(\d+)`)
+
+// Update feeds one frame and returns the events it completed.
+func (t *Tracker) Update(r Reading) []Event {
+	var ev []Event
+	s := &t.S
+
+	if m := firstToRe.FindStringSubmatch(r.Header); m != nil && t.stable("firstto", m[1]) {
+		s.FirstTo, _ = strconv.Atoi(m[1])
+	}
+
+	for p := 0; p < 2; p++ {
+		if r.Names[p] != "" && t.stable(key("name", p), r.Names[p]) {
+			s.Names[p] = r.Names[p]
+		}
+		if t.stable(key("finish", p), r.Finish[p]) {
+			s.Finish[p] = r.Finish[p]
+		}
+	}
+	if s.Names[0] != "" && s.Names[1] != "" && s.Names != t.pair {
+		// A new pair of players is a new match: count afresh.
+		if t.pair != ([2]string{}) {
+			t.S = State{Names: s.Names, LastThrower: -1}
+			t.known = map[string]bool{}
+			t.lastLow = [2]int{}
+			t.legsPerSet = 3
+		}
+		t.pair = s.Names
+		s.Phase = PhasePlaying
+		ev = append(ev, Event{Type: EvStarted, Player: s.Names[0] + " vs " + s.Names[1]})
+	}
+
+	// Sets and legs first: a checkout shows up as a leg change together with
+	// both scores going back to the start value, and the checkout value is
+	// the score the winner had before.
+	var sets, legs [2]int
+	var setsOK, legsOK, setWon, legWon [2]bool
+	for p := 0; p < 2; p++ {
+		k := key("sets", p)
+		sets[p], setsOK[p] = t.confirmNum(k, r.Sets[p])
+		// A count only stays or goes up by one; anything else is a misread.
+		setsOK[p] = setsOK[p] && sets[p] <= maxCount &&
+			(!t.known[k] || sets[p] == s.Sets[p] || sets[p] == s.Sets[p]+1)
+		setWon[p] = setsOK[p] && t.known[k] && sets[p] == s.Sets[p]+1
+		if setWon[p] {
+			t.lastSetWon = t.now()
+			if t.known[key("legs", p)] {
+				t.legsPerSet = s.Legs[p] + 1
+			}
+		}
+	}
+	for p := 0; p < 2; p++ {
+		k := key("legs", p)
+		legs[p], legsOK[p] = t.confirmNum(k, r.Legs[p])
+		// Legs go back to 0 after a set, possibly a frame after the sets
+		// column changed.
+		reset := legs[p] == 0 && t.now().Sub(t.lastSetWon) < 30*time.Second
+		legsOK[p] = legsOK[p] && legs[p] <= maxCount &&
+			(!t.known[k] || legs[p] == s.Legs[p] || legs[p] == s.Legs[p]+1 || reset)
+		legWon[p] = setWon[p] || (legsOK[p] && t.known[k] && legs[p] == s.Legs[p]+1)
+	}
+	for p := 0; p < 2; p++ {
+		if setWon[p] {
+			ev = append(ev, Event{Type: EvSetWon, Player: s.Names[p], Value: sets[p]})
+		}
+		// Match format from the header ("First to 3"): sets when the board
+		// shows sets, otherwise legs.
+		won := s.FirstTo > 0 && ((t.known[key("sets", p)] && setWon[p] && sets[p] == s.FirstTo) ||
+			(!t.known[key("sets", p)] && !setsOK[p] && legWon[p] && legs[p] == s.FirstTo))
+		if won {
+			ev = append(ev, Event{Type: EvMatchWon, Player: s.Names[p], Value: s.FirstTo})
+			s.Phase = PhaseFinished
+		}
+		if setsOK[p] {
+			s.Sets[p] = sets[p]
+			t.known[key("sets", p)] = true
+		}
+		if legsOK[p] {
+			s.Legs[p] = legs[p]
+			t.known[key("legs", p)] = true
+		}
+	}
+	for p := 0; p < 2; p++ {
+		if !legWon[p] {
+			continue
+		}
+		if co := t.lastLow[p]; co > 0 && !noCheckout[co] {
+			ev = append(ev, Event{Type: EvCheckout, Player: s.Names[p], Value: co})
+			if co >= 100 {
+				ev = append(ev, Event{Type: EvHighFinish, Player: s.Names[p], Value: co})
+			}
+		}
+		ev = append(ev, Event{Type: EvLegWon, Player: s.Names[p]})
+	}
+	if legWon[0] || legWon[1] {
+		t.lastLow = [2]int{}
+	}
+
+	for p := 0; p < 2; p++ {
+		k := key("score", p)
+		score, ok := t.confirmNum(k, r.Scores[p])
+		// No visit leaves 1. A score only goes up when a new leg starts,
+		// and then to a start value (501, or 301/701/1001 in other formats).
+		if !ok || score == 1 || score > 1001 ||
+			(t.known[k] && score > s.Scores[p] && !startScores[score]) {
+			continue
+		}
+		if visit := s.Scores[p] - score; t.known[k] && !legWon[0] && !legWon[1] && visit > 0 && visit <= 180 {
+			ev = append(ev, Event{Type: EvVisit, Player: s.Names[p], Value: visit})
+		}
+		if t.known[k] && !legWon[0] && !legWon[1] && s.Scores[p]-score == 180 {
+			s.Count180[p]++
+			t.last180 = t.now()
+			ev = append(ev, Event{Type: Ev180, Player: s.Names[p], Value: s.Count180[p]})
+		}
+		if t.known[k] && score < s.Scores[p] {
+			s.LastThrower = p
+		}
+		s.Scores[p] = score
+		t.known[k] = true
+		if score >= 2 && score <= 170 {
+			t.lastLow[p] = score
+		}
+	}
+
+	// The 180 tile appears for a few seconds after each 180. Its number is
+	// not reliable (it showed the same total after two 180s), so only its
+	// appearance counts: it catches a 180 whose score change was missed
+	// (replay on screen, scoreboard hidden). A 180 already counted from the
+	// score drop within the last minute is not counted twice.
+	tile := "-"
+	if r.TileCount != nil {
+		tile = strconv.Itoa(*r.TileCount)
+	}
+	if t.stable("tile", tile) {
+		shown := tile != "-"
+		if shown && !t.tileShown && t.now().Sub(t.last180) > time.Minute {
+			e := Event{Type: Ev180}
+			if p := s.LastThrower; p >= 0 {
+				s.Count180[p]++
+				e.Player, e.Value = s.Names[p], s.Count180[p]
+			}
+			ev = append(ev, e)
+			t.last180 = t.now()
+		}
+		if shown {
+			s.TileCount = *r.TileCount
+		}
+		t.tileShown = shown
+	}
+	ev = append(ev, t.finishes()...)
+	return append(ev, t.phase(r)...)
+}
+
+func (t *Tracker) confirmNum(k string, v *int) (int, bool) {
+	if v == nil {
+		return 0, false
+	}
+	if !t.stable(k, strconv.Itoa(*v)) {
+		return 0, false
+	}
+	return *v, true
+}
+
+func key(f string, p int) string { return f + strconv.Itoa(p) }

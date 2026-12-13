@@ -1,0 +1,13 @@
+configuration:
+  shield_host:
+    name: Adresse des TV-Geräts
+    description: IP-Adresse des Android-TV-Geräts (Port 5555 wird ergänzt). Netzwerk-Debugging muss an sein.
+  interval_seconds:
+    name: Aufnahme-Intervall
+    description: Sekunden zwischen zwei Bildschirmaufnahmen, solange eine beobachtete App offen ist.
+  apps:
+    name: Beobachtete Apps
+    description: Paketnamen der Apps, aus denen das Scoreboard gelesen wird. Bei jeder anderen App pausiert die Aufnahme.
+  debug_logging:
+    name: Debug-Protokoll
+    description: Jede Bildauswertung protokollieren.

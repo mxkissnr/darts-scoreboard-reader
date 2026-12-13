@@ -1,0 +1,4 @@
+*.bin
+/darts_scoreboard/go/darts-scoreboard
+# Golden OCR images are crops of TV broadcasts: kept locally, never committed.
+/darts_scoreboard/go/internal/ocr/testdata/

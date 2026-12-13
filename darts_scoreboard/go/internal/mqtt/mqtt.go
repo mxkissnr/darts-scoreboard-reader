@@ -1,0 +1,188 @@
+// Package mqtt publishes the scoreboard to Home Assistant with MQTT
+// discovery: one device with sensors, an overlay binary sensor and an
+// event entity.
+package mqtt
+
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"time"
+
+	paho "github.com/eclipse/paho.mqtt.golang"
+
+	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
+	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/supervisor"
+)
+
+// Topics.
+const (
+	Base         = "darts_scoreboard"
+	TopicStatus  = Base + "/status"
+	TopicState   = Base + "/state"
+	TopicEvent   = Base + "/event"
+	discoveryPfx = "homeassistant"
+)
+
+// Publisher holds the broker connection.
+type Publisher struct {
+	c       paho.Client
+	version string
+}
+
+// Connect opens the connection with a last will that marks the device
+// offline, and re-announces discovery after every reconnect.
+func Connect(b supervisor.Broker, version string) (*Publisher, error) {
+	p := &Publisher{version: version}
+	scheme := "tcp"
+	if b.SSL {
+		scheme = "ssl"
+	}
+	opts := paho.NewClientOptions().
+		AddBroker(fmt.Sprintf("%s://%s:%d", scheme, b.Host, b.Port)).
+		SetClientID("darts_scoreboard").
+		SetUsername(b.Username).
+		SetPassword(b.Password).
+		SetAutoReconnect(true).
+		SetConnectRetry(true).
+		SetConnectRetryInterval(10*time.Second).
+		SetWill(TopicStatus, "offline", 1, true).
+		SetOnConnectHandler(func(c paho.Client) {
+			p.announce(c)
+			c.Publish(TopicStatus, 1, true, "online")
+			slog.Info("mqtt connected")
+		}).
+		SetConnectionLostHandler(func(_ paho.Client, err error) {
+			slog.Warn("mqtt connection lost", "err", err)
+		})
+	p.c = paho.NewClient(opts)
+	if t := p.c.Connect(); t.WaitTimeout(30*time.Second) && t.Error() != nil {
+		return nil, t.Error()
+	}
+	return p, nil
+}
+
+// Close marks the device offline and disconnects.
+func (p *Publisher) Close() {
+	p.c.Publish(TopicStatus, 1, true, "offline").WaitTimeout(2 * time.Second)
+	p.c.Disconnect(500)
+}
+
+var device = map[string]any{
+	"identifiers":  []string{"darts_scoreboard"},
+	"name":         "Darts Scoreboard",
+	"manufacturer": "darts-scoreboard-reader",
+	"model":        "TV scoreboard reader",
+}
+
+type entity struct {
+	component, id, name, tmpl, icon string
+	extra                           map[string]any
+}
+
+func entities() []entity {
+	var e []entity
+	for i, pl := range []string{"p1", "p2"} {
+		n := fmt.Sprintf("Player %d", i+1)
+		e = append(e,
+			entity{"sensor", pl + "_name", n, "{{ value_json." + pl + ".name }}", "mdi:account", nil},
+			entity{"sensor", pl + "_score", n + " score", "{{ value_json." + pl + ".score }}", "mdi:bullseye-arrow", nil},
+			entity{"sensor", pl + "_sets", n + " sets", "{{ value_json." + pl + ".sets }}", "mdi:numeric", nil},
+			entity{"sensor", pl + "_legs", n + " legs", "{{ value_json." + pl + ".legs }}", "mdi:numeric", nil},
+			entity{"sensor", pl + "_finish", n + " checkout path", "{{ value_json." + pl + ".finish }}", "mdi:target", nil},
+			entity{"sensor", pl + "_180s", n + " 180s", "{{ value_json." + pl + ".count_180 }}", "mdi:numeric-1-circle", nil},
+			entity{"binary_sensor", pl + "_on_finish", n + " on a finish", "{{ 'ON' if value_json." + pl + ".on_finish else 'OFF' }}", "mdi:target-variant", nil},
+		)
+	}
+	e = append(e,
+		entity{"sensor", "last_thrower", "Last thrower", "{{ value_json.last_thrower }}", "mdi:arrow-right-bold", nil},
+		entity{"sensor", "next_thrower", "Next thrower", "{{ value_json.next_thrower }}", "mdi:arrow-right-bold-outline", nil},
+		entity{"sensor", "phase", "Match phase", "{{ value_json.phase }}", "mdi:scoreboard-outline", map[string]any{
+			"device_class": "enum",
+			"options":      game.Phases,
+		}},
+		entity{"sensor", "match_180s", "Match 180s", "{{ value_json.match_180s }}", "mdi:numeric", nil},
+		entity{"binary_sensor", "overlay", "Scoreboard visible", "{{ 'ON' if value_json.overlay else 'OFF' }}", "mdi:scoreboard", nil},
+		entity{"event", "event", "Darts event", "", "mdi:bullseye", map[string]any{
+			"state_topic": TopicEvent,
+			"event_types": game.EventTypes,
+		}},
+	)
+	return e
+}
+
+func (p *Publisher) announce(c paho.Client) {
+	dev := map[string]any{}
+	for k, v := range device {
+		dev[k] = v
+	}
+	dev["sw_version"] = p.version
+	for _, e := range entities() {
+		cfg := map[string]any{
+			"name":               e.name,
+			"unique_id":          "darts_scoreboard_" + e.id,
+			"default_entity_id":  e.component + ".darts_scoreboard_" + e.id,
+			"availability_topic": TopicStatus,
+			"icon":               e.icon,
+			"device":             dev,
+		}
+		if e.tmpl != "" {
+			cfg["state_topic"] = TopicState
+			cfg["value_template"] = e.tmpl
+		}
+		for k, v := range e.extra {
+			cfg[k] = v
+		}
+		b, _ := json.Marshal(cfg)
+		c.Publish(fmt.Sprintf("%s/%s/%s/%s/config", discoveryPfx, e.component, Base, e.id), 1, true, b)
+	}
+}
+
+type playerJSON struct {
+	Name     string `json:"name"`
+	Score    int    `json:"score"`
+	Sets     int    `json:"sets"`
+	Legs     int    `json:"legs"`
+	Finish   string `json:"finish"`
+	Count180 int    `json:"count_180"`
+	OnFinish bool   `json:"on_finish"`
+}
+
+type stateJSON struct {
+	Overlay     bool       `json:"overlay"`
+	P1          playerJSON `json:"p1"`
+	P2          playerJSON `json:"p2"`
+	LastThrower string     `json:"last_thrower"`
+	Match180s   int        `json:"match_180s"`
+	NextThrower string     `json:"next_thrower"`
+	Phase       string     `json:"phase"`
+}
+
+// StatePayload renders the state topic. It is retained so a Home Assistant
+// restart sees the last values.
+func StatePayload(s game.State, overlay bool) []byte {
+	pl := func(i int) playerJSON {
+		return playerJSON{s.Names[i], s.Scores[i], s.Sets[i], s.Legs[i], s.Finish[i], s.Count180[i], s.OnFinish[i]}
+	}
+	thrower := ""
+	if s.LastThrower >= 0 {
+		thrower = s.Names[s.LastThrower]
+	}
+	next := ""
+	if n := s.NextThrower(); n >= 0 {
+		next = s.Names[n]
+	}
+	b, _ := json.Marshal(stateJSON{overlay, pl(0), pl(1), thrower, s.TileCount, next, s.Phase})
+	return b
+}
+
+// State publishes the state payload.
+func (p *Publisher) State(payload []byte) {
+	p.c.Publish(TopicState, 0, true, payload)
+}
+
+// Event publishes one event (not retained: an event happens once).
+func (p *Publisher) Event(e game.Event) {
+	b, _ := json.Marshal(e)
+	p.c.Publish(TopicEvent, 1, false, b)
+}
