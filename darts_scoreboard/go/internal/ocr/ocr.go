@@ -8,10 +8,12 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
@@ -36,6 +38,7 @@ var psm = map[layout.Kind]string{
 
 // Reader runs tesseract and skips fields whose pixels did not change.
 type Reader struct {
+	mu    sync.Mutex
 	cache map[string]cached
 }
 
@@ -51,26 +54,41 @@ func NewReader() *Reader { return &Reader{cache: map[string]cached{}} }
 // Read returns the raw text of one field. r is in screen coordinates.
 func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r image.Rectangle) (string, error) {
 	bin, w, h := binarize(img, r)
-	if c, ok := rd.cache[f.Name]; ok && c.w == w && c.h == h && similar(c.bin, bin) {
+	rd.mu.Lock()
+	c, ok := rd.cache[f.Name]
+	rd.mu.Unlock()
+	if ok && c.w == w && c.h == h && similar(c.bin, bin) {
 		return c.text, nil
 	}
 	full := toImage(bin, w, h)
-	text, err := tesseract(ctx, full, whitelist[f.Kind], psm[f.Kind])
-	if err != nil {
-		return "", err
-	}
+	var text, again string
+	var err, errAgain error
 	if f.Kind == layout.Digits {
 		// Two pixels of video noise can turn a bold "41" into "4". A number
-		// counts only when a second reading at half size agrees.
-		again, err := tesseract(ctx, half(full), whitelist[f.Kind], psm[f.Kind])
-		if err != nil {
-			return "", err
+		// counts only when a second reading at half size agrees; both run
+		// at the same time.
+		done := make(chan struct{})
+		go func() {
+			again, errAgain = tesseract(ctx, half(full), whitelist[f.Kind], psm[f.Kind])
+			close(done)
+		}()
+		text, err = tesseract(ctx, full, whitelist[f.Kind], psm[f.Kind])
+		<-done
+		if err == nil {
+			err = errAgain
 		}
 		if again != text {
 			text = ""
 		}
+	} else {
+		text, err = tesseract(ctx, full, whitelist[f.Kind], psm[f.Kind])
 	}
+	if err != nil {
+		return "", err
+	}
+	rd.mu.Lock()
 	rd.cache[f.Name] = cached{bin: bin, w: w, h: h, text: text}
+	rd.mu.Unlock()
 	return text, nil
 }
 
@@ -176,15 +194,27 @@ func toImage(bin []bool, w, h int) *image.Gray {
 	return g
 }
 
+// slots bounds the tesseract processes running at once: each needs tens of
+// megabytes, and more processes than cores only slow every one of them down.
+var slots = make(chan struct{}, 4)
+
 func tesseract(ctx context.Context, img image.Image, allow, mode string) (string, error) {
 	var in bytes.Buffer
 	if err := png.Encode(&in, img); err != nil {
 		return "", err
 	}
+	select {
+	case slots <- struct{}{}:
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	defer func() { <-slots }()
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "tesseract", "stdin", "stdout", "--psm", mode, "-l", "eng",
 		"-c", "tessedit_char_whitelist="+allow)
+	// One thread per process; the parallelism comes from running several.
+	cmd.Env = append(os.Environ(), "OMP_THREAD_LIMIT=1")
 	cmd.Stdin = &in
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb

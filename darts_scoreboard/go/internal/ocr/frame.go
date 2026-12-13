@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"strings"
+	"sync"
 
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
@@ -65,15 +66,35 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		return r, true, err
 	}
 	r.Header = hdr
+	// All player fields at once: each is its own tesseract process, and a
+	// leg change touches most of them in the same frame.
+	keys := []string{"name", "sets", "legs", "score", "finish"}
+	var vals [2]map[string]string
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	var firstErr error
 	for p, pl := range []string{"p1", "p2"} {
-		vals := map[string]string{}
-		for _, k := range []string{"name", "sets", "legs", "score", "finish"} {
-			v, err := read(fields[pl+"_"+k])
-			if err != nil {
-				return r, true, err
-			}
-			vals[k] = v
+		vals[p] = map[string]string{}
+		for _, k := range keys {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				v, err := read(fields[pl+"_"+k])
+				mu.Lock()
+				defer mu.Unlock()
+				if err != nil && firstErr == nil {
+					firstErr = err
+				}
+				vals[p][k] = v
+			}()
 		}
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return r, true, firstErr
+	}
+	for p := range vals {
+		vals := vals[p]
 		r.Names[p] = Name(vals["name"])
 		r.Sets[p] = num(vals["sets"])
 		r.Legs[p] = num(vals["legs"])

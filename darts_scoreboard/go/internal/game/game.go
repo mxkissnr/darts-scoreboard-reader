@@ -133,8 +133,15 @@ func (t *Tracker) Update(r Reading) []Event {
 		if r.Names[p] != "" && t.stable(key("name", p), r.Names[p]) {
 			s.Names[p] = r.Names[p]
 		}
-		if t.stable(key("finish", p), r.Finish[p]) {
-			s.Finish[p] = r.Finish[p]
+		// The path box is greyed out while the opponent throws and often
+		// reads as nothing; the path stays valid as long as the score has
+		// not changed.
+		fin := r.Finish[p]
+		if fin == "" && s.Finish[p] != "" && (r.Scores[p] == nil || *r.Scores[p] == s.Scores[p]) {
+			fin = s.Finish[p]
+		}
+		if t.stable(key("finish", p), fin) {
+			s.Finish[p] = fin
 		}
 	}
 	if s.Names[0] != "" && s.Names[1] != "" && s.Names != t.pair {
@@ -163,6 +170,9 @@ func (t *Tracker) Update(r Reading) []Event {
 	for p := 0; p < 2; p++ {
 		k := key("sets", p)
 		sets[p], setsOK[p] = t.confirmNum(k, r.Sets[p])
+		if !setsOK[p] && t.legEnded(r, r.Sets[p], k, s.Sets[p]) {
+			sets[p], setsOK[p] = *r.Sets[p], true
+		}
 		// A count only stays or goes up by one; anything else is a misread.
 		setsOK[p] = setsOK[p] && sets[p] <= maxCount &&
 			(!t.known[k] || sets[p] == s.Sets[p] || sets[p] == s.Sets[p]+1)
@@ -177,6 +187,9 @@ func (t *Tracker) Update(r Reading) []Event {
 	for p := 0; p < 2; p++ {
 		k := key("legs", p)
 		legs[p], legsOK[p] = t.confirmNum(k, r.Legs[p])
+		if !legsOK[p] && t.legEnded(r, r.Legs[p], k, s.Legs[p]) {
+			legs[p], legsOK[p] = *r.Legs[p], true
+		}
 		// Legs go back to 0 after a set, possibly a frame after the sets
 		// column changed.
 		reset := legs[p] == 0 && t.now().Sub(t.lastSetWon) < 30*time.Second
@@ -285,6 +298,21 @@ func (t *Tracker) confirmNum(k string, v *int) (int, bool) {
 		return 0, false
 	}
 	return *v, true
+}
+
+// legEnded accepts a set or leg count from a single frame when the whole
+// board agrees that a leg just ended: the count went up by exactly one and
+// both scores show the same start value, while the last known scores did
+// not. Three fields agreeing are as good as two frames, and the light effect
+// comes one frame (one to two seconds) earlier.
+func (t *Tracker) legEnded(r Reading, v *int, k string, cur int) bool {
+	s := t.S
+	if v == nil || !t.known[k] || *v != cur+1 || r.Scores[0] == nil || r.Scores[1] == nil {
+		return false
+	}
+	start := *r.Scores[0]
+	return start == *r.Scores[1] && startScores[start] &&
+		(s.Scores[0] != start || s.Scores[1] != start)
 }
 
 func key(f string, p int) string { return f + strconv.Itoa(p) }

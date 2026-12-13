@@ -2,6 +2,11 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.1.4
+
+- **Faster reactions: a won leg or set counts from the first frame that shows it (legs up by one and both scores back to the start value), the fields are read in parallel, and the interval counts from the start of each frame. Light effects come about one to two seconds earlier.**
+- **The checkout path stays shown while its box is greyed out during the opponent's throw.**
+
 ## 0.1.3
 
 - **Player names are read again when the seeding loses its bracket ("Gilding 28)"), so the scoreboard is recognised and the match starts.**

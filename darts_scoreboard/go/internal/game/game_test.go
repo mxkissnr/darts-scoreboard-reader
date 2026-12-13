@@ -288,3 +288,43 @@ func TestPhases(t *testing.T) {
 		t.Fatalf("phase after Off %s", tr.S.Phase)
 	}
 }
+
+func TestLegFromOneFrame(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0), frame(40, 200, 0, 0, 0, 0))
+	// Legs up by one and both scores back to 501 in the same frame: the
+	// leg counts at once, without waiting for a second frame.
+	ev := tr.Update(frame(501, 501, 1, 0, 0, 0))
+	if !reflect.DeepEqual(types(ev), []string{EvCheckout, EvLegWon}) {
+		t.Fatalf("got %v", ev)
+	}
+	// The second frame must not count it again.
+	if ev := tr.Update(frame(501, 501, 1, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("second frame: %v", ev)
+	}
+	// A legs misread without the scores reset still needs two frames.
+	tr.Update(frame(301, 501, 1, 0, 0, 0))
+	tr.Update(frame(301, 501, 1, 0, 0, 0))
+	if ev := tr.Update(frame(301, 501, 2, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("legs alone: %v", ev)
+	}
+}
+
+func TestFinishKeptWhileGreyedOut(t *testing.T) {
+	tr := NewTracker()
+	r := frame(501, 501, 0, 0, 0, 0)
+	feed(tr, r)
+	r = frame(40, 501, 0, 0, 0, 0)
+	r.Finish[0] = "D20"
+	feed(tr, r)
+	// Opponent throws: the box is greyed and reads as nothing.
+	feed(tr, frame(40, 401, 0, 0, 0, 0))
+	if tr.S.Finish[0] != "D20" {
+		t.Fatalf("finish %q, want D20 kept", tr.S.Finish[0])
+	}
+	// The score changes: the old path no longer applies.
+	feed(tr, frame(32, 401, 0, 0, 0, 0))
+	if tr.S.Finish[0] != "" {
+		t.Fatalf("finish %q after score change", tr.S.Finish[0])
+	}
+}

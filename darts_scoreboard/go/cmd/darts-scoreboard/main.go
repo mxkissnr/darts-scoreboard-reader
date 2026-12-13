@@ -130,6 +130,7 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 			}
 			wait = 0
 		case active:
+			start := time.Now()
 			band := layout.Scale(layout.Band, w, h)
 			img, err := dev.Band(ctx, band.Min.Y, band.Max.Y)
 			if err != nil {
@@ -147,7 +148,10 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 				pub.Event(e)
 			}
 			publish(overlay)
-			slog.Debug("frame", "overlay", overlay, "scores", tracker.S.Scores)
+			slog.Debug("frame", "overlay", overlay, "scores", tracker.S.Scores, "took", time.Since(start).Round(time.Millisecond))
+			// The interval runs from the start of the frame, so slow OCR
+			// does not add to it.
+			wait = max(0, interval-time.Since(start))
 		default:
 			wait = focusEvery
 		}
