@@ -215,7 +215,10 @@ func Name(s string) string {
 	s = seedRe.ReplaceAllString(s, "")
 	s = strings.Trim(spaceRe.ReplaceAllString(s, " "), " -.'")
 	letters := 0
-	for _, c := range s {
+	for i, c := range s {
+		if c == '.' && (i+1 >= len(s) || s[i+1] != ' ') {
+			return "" // a dot only ends an initial ("J. Smith"); "l.ee" is noise
+		}
 		switch {
 		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z':
 			letters++

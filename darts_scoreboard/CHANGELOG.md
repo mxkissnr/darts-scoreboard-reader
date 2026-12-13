@@ -2,6 +2,12 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.1.2
+
+- **The phase switches to playing as soon as the scoreboard is on screen, also when the app starts in the middle of a match; breaks are detected from then on.**
+- **A single misread player name no longer starts a new match and resets the counters.**
+- **Misread names such as "l.ee" are ignored.**
+
 ## 0.1.1
 
 - **Fix: the app could not read its options in Home Assistant ("permission denied" on start).**

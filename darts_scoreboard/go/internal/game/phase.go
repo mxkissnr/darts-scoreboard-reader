@@ -25,7 +25,9 @@ func (t *Tracker) phase(r Reading) []Event {
 	}
 	switch s.Phase {
 	case PhaseOff:
-		if r.Overlay && t.pair != ([2]string{}) {
+		// The scoreboard alone means a match is on, even before both names
+		// are read (the app may start mid-match).
+		if r.Overlay {
 			s.Phase = PhasePlaying
 		}
 	case PhasePlaying:

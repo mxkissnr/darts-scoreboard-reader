@@ -35,6 +35,8 @@ func TestName(t *testing.T) {
 		" Anderson (1":  "Anderson",
 		"-":             "",
 		"van Gerwen  ":  "van Gerwen",
+		"l.ee":          "",
+		"J. Smith":      "J. Smith",
 	} {
 		if got := Name(in); got != want {
 			t.Errorf("Name(%q) = %q, want %q", in, got, want)

@@ -138,16 +138,21 @@ func (t *Tracker) Update(r Reading) []Event {
 		}
 	}
 	if s.Names[0] != "" && s.Names[1] != "" && s.Names != t.pair {
-		// A new pair of players is a new match: count afresh.
-		if t.pair != ([2]string{}) {
-			t.S = State{Names: s.Names, LastThrower: -1}
-			t.known = map[string]bool{}
-			t.lastLow = [2]int{}
-			t.legsPerSet = 3
+		// A new pair of players is a new match: count afresh. When only one
+		// name differs it is a corrected misread, not a new match.
+		if t.pair != ([2]string{}) && (s.Names[0] == t.pair[0] || s.Names[1] == t.pair[1]) {
+			t.pair = s.Names
+		} else {
+			if t.pair != ([2]string{}) {
+				t.S = State{Names: s.Names, LastThrower: -1}
+				t.known = map[string]bool{}
+				t.lastLow = [2]int{}
+				t.legsPerSet = 3
+			}
+			t.pair = s.Names
+			s.Phase = PhasePlaying
+			ev = append(ev, Event{Type: EvStarted, Player: s.Names[0] + " vs " + s.Names[1]})
 		}
-		t.pair = s.Names
-		s.Phase = PhasePlaying
-		ev = append(ev, Event{Type: EvStarted, Player: s.Names[0] + " vs " + s.Names[1]})
 	}
 
 	// Sets and legs first: a checkout shows up as a leg change together with

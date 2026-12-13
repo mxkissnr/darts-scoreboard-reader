@@ -157,10 +157,33 @@ func TestNewMatchResetsCounters(t *testing.T) {
 	tr := NewTracker()
 	feed(tr, frame(501, 501, 0, 0, 0, 0), frame(321, 501, 0, 0, 0, 0))
 	r := frame(501, 501, 0, 0, 0, 0)
-	r.Names[0] = "Littler"
+	r.Names = [2]string{"Littler", "Humphries"}
 	feed(tr, r)
 	if tr.S.Count180 != [2]int{} {
 		t.Fatalf("180 counter not reset: %v", tr.S.Count180)
+	}
+}
+
+func TestOneNameChangeIsNoNewMatch(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0), frame(321, 501, 0, 0, 0, 0))
+	r := frame(321, 501, 0, 0, 0, 0)
+	r.Names[1] = "Van der Veld"
+	if ev := feedAll(tr, r, r); len(ev) != 0 {
+		t.Fatalf("got %v", ev)
+	}
+	if tr.S.Count180 != [2]int{1, 0} || tr.S.Names[1] != "Van der Veld" {
+		t.Fatalf("180s %v, names %v", tr.S.Count180, tr.S.Names)
+	}
+}
+
+func TestScoreboardStartsPlayingWithoutNames(t *testing.T) {
+	tr := NewTracker()
+	r := frame(501, 501, 0, 0, 0, 0)
+	r.Names = [2]string{}
+	feed(tr, r)
+	if tr.S.Phase != PhasePlaying {
+		t.Fatalf("phase %s", tr.S.Phase)
 	}
 }
 
