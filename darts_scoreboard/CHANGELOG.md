@@ -2,11 +2,15 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.1.3
+
+- **Player names are read again when the seeding loses its bracket ("Gilding 28)"), so the scoreboard is recognised and the match starts.**
+- **Stray dots and a small first letter in a name are corrected ("l.ee" becomes "Lee").**
+
 ## 0.1.2
 
 - **The phase switches to playing as soon as the scoreboard is on screen, also when the app starts in the middle of a match; breaks are detected from then on.**
 - **A single misread player name no longer starts a new match and resets the counters.**
-- **Misread names such as "l.ee" are ignored.**
 
 ## 0.1.1
 

@@ -195,9 +195,11 @@ func tesseract(ctx context.Context, img image.Image, allow, mode string) (string
 }
 
 var (
-	seedRe   = regexp.MustCompile(`\s*\(.*$`)
-	finishRe = regexp.MustCompile(`^((T|D)?\d{1,2}|BULL|25)( ((T|D)?\d{1,2}|BULL|25)){0,2}$`)
-	spaceRe  = regexp.MustCompile(`\s+`)
+	seedRe = regexp.MustCompile(`\s*\(.*$`)
+	// strayDotRe finds a dot inside a word ("l.ee"), not one ending an initial.
+	strayDotRe = regexp.MustCompile(`\.([A-Za-z])`)
+	finishRe   = regexp.MustCompile(`^((T|D)?\d{1,2}|BULL|25)( ((T|D)?\d{1,2}|BULL|25)){0,2}$`)
+	spaceRe    = regexp.MustCompile(`\s+`)
 )
 
 // Number parses a digits field; ok is false for empty or garbled text.
@@ -213,12 +215,21 @@ func Number(s string) (int, bool) {
 // Name cleans a player name: drops the seeding "(18)" and stray characters.
 func Name(s string) string {
 	s = seedRe.ReplaceAllString(s, "")
+	// The seeding often loses its "(": "Gilding 28)". Nothing in a name
+	// comes after a bracket or digit.
+	if i := strings.IndexAny(s, "()0123456789"); i >= 0 {
+		s = s[:i]
+	}
+	// A dot only ends an initial ("J. Smith"); inside a word it is noise
+	// ("l.ee").
+	s = strayDotRe.ReplaceAllString(s, "$1")
 	s = strings.Trim(spaceRe.ReplaceAllString(s, " "), " -.'")
+	// Names start with a capital; a small first letter is a misread ("lee").
+	if s != "" && s[0] >= 'a' && s[0] <= 'z' {
+		s = strings.ToUpper(s[:1]) + s[1:]
+	}
 	letters := 0
-	for i, c := range s {
-		if c == '.' && (i+1 >= len(s) || s[i+1] != ' ') {
-			return "" // a dot only ends an initial ("J. Smith"); "l.ee" is noise
-		}
+	for _, c := range s {
 		switch {
 		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z':
 			letters++
