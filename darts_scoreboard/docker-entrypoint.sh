@@ -11,4 +11,9 @@ find /data/.android -xdev ! -user darts \( -type d -o \( -type f -links 1 \) \) 
   -exec chown -h darts:darts {} +
 # The Supervisor writes the app options as root-only; the app must read them.
 find /data -maxdepth 1 -name options.json -type f -links 1 -exec chown -h darts:darts {} +
+# Debug captures go to the app's config folder (map addon_config).
+if [ -d /config ]; then
+  mkdir -p /config/debug
+  chown -h darts:darts /config/debug
+fi
 exec su-exec darts "$@"

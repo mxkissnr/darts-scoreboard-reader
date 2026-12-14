@@ -21,12 +21,13 @@ func frame(s1, s2, l1, l2, set1, set2 int) Reading {
 }
 
 // feed sends every reading twice (values are accepted on the second read)
-// and collects the events, leaving out visits and match starts, which
-// TestVisitsAndStart covers.
+// and collects the events, leaving out visits, match starts and inferred
+// visits of 0, which TestVisitsAndStart and TestNoScore cover. Many cases
+// let one player throw several visits in a row for brevity.
 func feed(t *Tracker, rs ...Reading) []Event {
 	var ev []Event
 	for _, e := range feedAll(t, rs...) {
-		if e.Type != EvVisit && e.Type != EvStarted {
+		if e.Type != EvVisit && e.Type != EvStarted && e.Type != EvNoScore {
 			ev = append(ev, e)
 		}
 	}
@@ -122,7 +123,7 @@ func TestSetAndMatch(t *testing.T) {
 		frame(501, 501, 0, 0, 3, 0),
 	)
 	got := types(ev)
-	want := []string{EvMatchDart, EvSetWon, EvMatchWon, EvCheckout, EvLegWon}
+	want := []string{EvMatchDart, EvSetWon, EvMatchWon, EvWhitewash, EvCheckout, EvLegWon}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -225,7 +226,7 @@ func TestLegsOnlyMatch(t *testing.T) {
 		return r
 	}
 	ev := feed(tr, leg(501, 5), leg(36, 5), leg(501, 6))
-	if !reflect.DeepEqual(types(ev), []string{EvMatchDart, EvMatchWon, EvCheckout, EvLegWon}) {
+	if !reflect.DeepEqual(types(ev), []string{EvMatchDart, EvMatchWon, EvWhitewash, EvCheckout, EvLegWon}) {
 		t.Fatalf("got %v", types(ev))
 	}
 }
@@ -253,8 +254,8 @@ func TestSetDart(t *testing.T) {
 	if !reflect.DeepEqual(ev, []Event{{Type: EvSetDart, Player: "Anderson", Value: 96}}) {
 		t.Fatalf("got %v", ev)
 	}
-	// Staying on a finish is not a new set dart.
-	if ev := feed(tr, frame(40, 501, 2, 0, 0, 0)); len(ev) != 0 {
+	// Staying on a finish is not a new set dart, but the visit missed it.
+	if ev := feed(tr, frame(40, 501, 2, 0, 0, 0)); !reflect.DeepEqual(ev, []Event{{Type: EvSetDartMissed, Player: "Anderson", Value: 96}}) {
 		t.Fatalf("got %v", ev)
 	}
 }
@@ -486,5 +487,140 @@ func TestDecidingSetNeedsTwoClearLegs(t *testing.T) {
 	tr.S.Legs = [2]int{2, 2}
 	if !tr.legWinsSet(0) {
 		t.Error("3-2 in a normal set should win it")
+	}
+}
+
+func TestNoScore(t *testing.T) {
+	tr := NewTracker()
+	// Anderson 60, Van der Velde 100, Anderson 100, then Anderson again:
+	// Van der Velde's visit in between scored nothing.
+	ev := feedAll(tr, frame(501, 501, 0, 0, 0, 0), frame(441, 501, 0, 0, 0, 0), frame(441, 401, 0, 0, 0, 0),
+		frame(341, 401, 0, 0, 0, 0), frame(241, 401, 0, 0, 0, 0))
+	var got []Event
+	for _, e := range ev {
+		if e.Type == EvNoScore {
+			got = append(got, e)
+		}
+	}
+	if !reflect.DeepEqual(got, []Event{{Type: EvNoScore, Player: "Van der Velde"}}) {
+		t.Fatalf("got %v", got)
+	}
+	if tr.S.Visits[1] != 2 || tr.S.Average(1) != 50 {
+		t.Fatalf("visits %d, average %v", tr.S.Visits[1], tr.S.Average(1))
+	}
+	// Both scores changing in one frame (scoreboard was hidden): order
+	// unknown, nothing inferred, also not on the next visit.
+	if ev := feed(tr, frame(141, 301, 0, 0, 0, 0), frame(41, 301, 0, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("got %v", ev)
+	}
+	if tr.S.Visits[1] != 3 {
+		t.Fatalf("visits %d", tr.S.Visits[1])
+	}
+}
+
+func TestOwnBustIsNoNineDarter(t *testing.T) {
+	tr := NewTracker()
+	// Anderson 180, Van der Velde 100, Anderson 180, Van der Velde 100,
+	// Anderson busts (unseen), Van der Velde 100, Anderson checks out 141:
+	// four visits for Anderson, no nine-darter.
+	ev := feed(tr, frame(501, 501, 0, 0, 0, 0), frame(321, 501, 0, 0, 0, 0), frame(321, 401, 0, 0, 0, 0),
+		frame(141, 401, 0, 0, 0, 0), frame(141, 301, 0, 0, 0, 0), frame(141, 201, 0, 0, 0, 0), frame(501, 501, 1, 0, 0, 0))
+	want := []string{Ev180, Ev180, EvCheckout, EvHighFinish, EvLegWon}
+	if !reflect.DeepEqual(types(ev), want) {
+		t.Fatalf("got %v", types(ev))
+	}
+	if tr.S.Visits[0] != 4 {
+		t.Fatalf("visits %d", tr.S.Visits[0])
+	}
+}
+
+func TestBustBeforeCheckout(t *testing.T) {
+	tr := NewTracker()
+	// Van der Velde busts (unseen) between Anderson's visits; Anderson's
+	// checkout right after his own visit infers it.
+	ev := feedAll(tr, frame(200, 501, 0, 0, 0, 0), frame(140, 501, 0, 0, 0, 0), frame(140, 461, 0, 0, 0, 0),
+		frame(40, 461, 0, 0, 0, 0), frame(501, 501, 1, 0, 0, 0))
+	if !reflect.DeepEqual(types(ev)[len(ev)-3:], []string{EvNoScore, EvCheckout, EvLegWon}) {
+		t.Fatalf("got %v", types(ev))
+	}
+}
+
+func TestMatchDartMissedByBust(t *testing.T) {
+	tr := NewTracker()
+	leg := func(s1, s2 int) Reading {
+		r := frame(s1, s2, 5, 3, 0, 0)
+		r.Sets = [2]*int{}
+		r.Header = "First to 6"
+		return r
+	}
+	// Anderson gets on 40 for the match, Van der Velde scores, Anderson
+	// busts (unseen), Van der Velde scores again.
+	ev := feed(tr, leg(501, 501), leg(40, 501), leg(40, 401), leg(40, 301))
+	want := []Event{{Type: EvMatchDart, Player: "Anderson", Value: 40}, {Type: EvMatchDartMissed, Player: "Anderson", Value: 40}}
+	if !reflect.DeepEqual(ev, want) {
+		t.Fatalf("got %v", ev)
+	}
+}
+
+func TestDecidingLeg(t *testing.T) {
+	tr := NewTracker()
+	leg := func(l1, l2 int) Reading {
+		r := frame(501, 501, l1, l2, 0, 0)
+		r.Sets = [2]*int{}
+		r.Header = "First to 6"
+		return r
+	}
+	mid := leg(5, 4)
+	mid.Scores[1] = ip(80)
+	ev := feed(tr, leg(5, 4), mid, leg(5, 5))
+	if !reflect.DeepEqual(types(ev), []string{EvCheckout, EvLegWon, EvDecidingLeg}) {
+		t.Fatalf("got %v", types(ev))
+	}
+}
+
+func TestSuddenDeath(t *testing.T) {
+	tr := NewTracker()
+	// Deciding set of a first-to-4-sets match; sets of first to 3 legs.
+	f := func(l1, l2 int) Reading {
+		r := frame(501, 501, l1, l2, 3, 3)
+		r.Header = "Final - First to 4"
+		return r
+	}
+	mid := f(4, 5)
+	mid.Scores[0] = ip(60)
+	ev := feed(tr, f(4, 5), mid, f(5, 5))
+	if !reflect.DeepEqual(types(ev), []string{EvCheckout, EvLegWon, EvSuddenDeath}) {
+		t.Fatalf("got %v", types(ev))
+	}
+}
+
+func TestComeback(t *testing.T) {
+	tr := NewTracker()
+	f := func(s1, s2, set1, set2 int) Reading {
+		r := frame(s1, s2, 0, 0, set1, set2)
+		r.Header = "First to 3"
+		return r
+	}
+	ev := feed(tr, f(501, 501, 0, 1), f(501, 501, 0, 2), f(501, 501, 1, 2), f(501, 501, 2, 2), f(32, 501, 2, 2), f(501, 501, 3, 2))
+	var got []Event
+	for _, e := range ev {
+		if e.Type == EvComeback || e.Type == EvWhitewash {
+			got = append(got, e)
+		}
+	}
+	if !reflect.DeepEqual(got, []Event{{Type: EvComeback, Player: "Anderson", Value: 2}}) {
+		t.Fatalf("got %v", ev)
+	}
+}
+
+func TestRejectedFlag(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0), frame(141, 501, 0, 0, 0, 0))
+	tr.Update(frame(141, 501, 4, 0, 0, 0))
+	if tr.Update(frame(141, 501, 4, 0, 0, 0)); !tr.Rejected {
+		t.Fatal("legs jump not flagged")
+	}
+	if tr.Update(frame(141, 501, 0, 0, 0, 0)); tr.Rejected {
+		t.Fatal("ordinary frame flagged")
 	}
 }

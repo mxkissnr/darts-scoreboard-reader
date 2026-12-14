@@ -26,7 +26,11 @@ const (
 	TopicSchedule = Base + "/schedule"
 	// TopicBracket carries the world championship draw.
 	TopicBracket = Base + "/bracket"
-	discoveryPfx = "homeassistant"
+	// TopicDiagnostics carries connection and reading health.
+	TopicDiagnostics = Base + "/diagnostics"
+	// TopicTournament carries the tournament statistics.
+	TopicTournament = Base + "/tournament"
+	discoveryPfx    = "homeassistant"
 )
 
 // Publisher holds the broker connection.
@@ -130,6 +134,29 @@ func entities() []entity {
 			"json_attributes_topic":    TopicBracket,
 			"json_attributes_template": "{{ {'rounds': value_json.rounds, 'players': value_json.players} | tojson }}",
 		}},
+		entity{"sensor", "favorite_next_match", "Next match of a favourite", "{{ value_json.favorite_next.start if value_json.favorite_next else 'None' }}", "mdi:account-star", map[string]any{
+			"state_topic":              TopicSchedule,
+			"device_class":             "timestamp",
+			"json_attributes_topic":    TopicSchedule,
+			"json_attributes_template": "{{ (value_json.favorite_next or {}) | tojson }}",
+		}},
+		entity{"sensor", "tournament_180s", "Tournament 180s", "{{ value_json.count_180 }}", "mdi:numeric", map[string]any{"state_topic": TopicTournament}},
+		entity{"sensor", "tournament_nine_darters", "Tournament nine-darters", "{{ value_json.nine_darters }}", "mdi:numeric-9-circle", map[string]any{"state_topic": TopicTournament}},
+		entity{"sensor", "tournament_matches", "Tournament matches seen", "{{ value_json.matches }}", "mdi:counter", map[string]any{"state_topic": TopicTournament}},
+		entity{"sensor", "tournament_high_checkout", "Tournament highest checkout", "{{ value_json.high_checkout }}", "mdi:trophy", map[string]any{
+			"state_topic":              TopicTournament,
+			"json_attributes_topic":    TopicTournament,
+			"json_attributes_template": "{{ {'player': value_json.high_checkout_by, 'edition': value_json.edition} | tojson }}",
+		}},
+		entity{"binary_sensor", "connected", "TV connected", "{{ 'ON' if value_json.connected else 'OFF' }}", "mdi:television", map[string]any{
+			"state_topic": TopicDiagnostics, "device_class": "connectivity", "entity_category": "diagnostic",
+		}},
+		entity{"sensor", "frame_time", "Frame time", "{{ value_json.frame_ms if value_json.frame_ms is not none else 'None' }}", "mdi:timer-outline", map[string]any{
+			"state_topic": TopicDiagnostics, "unit_of_measurement": "ms", "state_class": "measurement", "entity_category": "diagnostic",
+		}},
+		entity{"sensor", "rejected_readings", "Rejected readings", "{{ value_json.rejected_pct if value_json.rejected_pct is not none else 'None' }}", "mdi:alert-circle-outline", map[string]any{
+			"state_topic": TopicDiagnostics, "unit_of_measurement": "%", "state_class": "measurement", "entity_category": "diagnostic",
+		}},
 		entity{"binary_sensor", "overlay", "Scoreboard visible", "{{ 'ON' if value_json.overlay else 'OFF' }}", "mdi:scoreboard", nil},
 		entity{"event", "event", "Darts event", "", "mdi:bullseye", map[string]any{
 			"state_topic": TopicEvent,
@@ -226,6 +253,16 @@ func (p *Publisher) Schedule(payload []byte) {
 // Bracket publishes the world championship draw (retained).
 func (p *Publisher) Bracket(payload []byte) {
 	p.c.Publish(TopicBracket, 0, true, payload)
+}
+
+// Diagnostics publishes the health payload (retained).
+func (p *Publisher) Diagnostics(payload []byte) {
+	p.c.Publish(TopicDiagnostics, 0, true, payload)
+}
+
+// Tournament publishes the tournament statistics (retained).
+func (p *Publisher) Tournament(payload []byte) {
+	p.c.Publish(TopicTournament, 0, true, payload)
 }
 
 // Event publishes one event (not retained: an event happens once).

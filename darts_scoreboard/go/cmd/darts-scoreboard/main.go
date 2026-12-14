@@ -6,13 +6,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"image"
+	"image/png"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -60,20 +65,22 @@ func main() {
 	if !strings.Contains(addr, ":") {
 		addr += ":5555"
 	}
+	// roster holds the qualifiers' names for correcting misread names.
+	var roster atomic.Pointer[[]string]
 	if opts.WorldChampionship {
-		go worldChampionship(ctx, pub)
+		go worldChampionship(ctx, pub, &roster, opts.Favorites)
 	}
-	run(ctx, &capture.ADB{Addr: addr}, pub, opts)
+	run(ctx, &capture.ADB{Addr: addr}, pub, opts, &roster)
 }
 
 // worldChampionship publishes the schedule, results and draw of the world
 // championship every five minutes while it runs.
-func worldChampionship(ctx context.Context, pub *mqtt.Publisher) {
+func worldChampionship(ctx context.Context, pub *mqtt.Publisher, roster *atomic.Pointer[[]string], favorites []string) {
 	client := &http.Client{Timeout: 20 * time.Second}
 	ua := "darts-scoreboard-reader/" + version + " (https://github.com/mxkissnr/darts-scoreboard-reader)"
 	for {
 		wait := 5 * time.Minute
-		if err := publishWorldChampionship(ctx, pub, client, ua, time.Now()); err != nil {
+		if err := publishWorldChampionship(ctx, pub, client, ua, time.Now(), roster, favorites); err != nil {
 			slog.Warn("world championship schedule", "err", err)
 		} else if schedule.Title(time.Now()) == "" {
 			wait = time.Hour
@@ -90,13 +97,15 @@ func worldChampionship(ctx context.Context, pub *mqtt.Publisher) {
 // darts mode is on for the walk-ons.
 const sessionLead = 10 * time.Minute
 
-func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *http.Client, ua string, now time.Time) error {
+func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *http.Client, ua string, now time.Time,
+	roster *atomic.Pointer[[]string], favorites []string) error {
 	sched := struct {
-		Next        string             `json:"next"`
-		SessionLive bool               `json:"session_live"`
-		Updated     time.Time          `json:"updated"`
-		Source      string             `json:"source"`
-		Sessions    []schedule.Session `json:"sessions"`
+		Next         string             `json:"next"`
+		SessionLive  bool               `json:"session_live"`
+		FavoriteNext *schedule.Upcoming `json:"favorite_next"`
+		Updated      time.Time          `json:"updated"`
+		Source       string             `json:"source"`
+		Sessions     []schedule.Session `json:"sessions"`
 	}{Updated: now.UTC(), Sessions: []schedule.Session{}}
 	draw := struct {
 		Updated time.Time                  `json:"updated"`
@@ -124,6 +133,21 @@ func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *
 		if p := schedule.ParsePlayers(page); p != nil {
 			draw.Players = p
 		}
+		if len(favorites) > 0 {
+			sched.FavoriteNext = schedule.NextFor(all, now, func(n string) bool { return game.IsFavorite(n, favorites) })
+		}
+		names := make([]string, 0, len(draw.Players)+128)
+		for n := range draw.Players {
+			names = append(names, n)
+		}
+		if len(draw.Rounds) > 0 {
+			for _, s := range draw.Rounds[0] {
+				if s.Name != "" {
+					names = append(names, s.Name)
+				}
+			}
+		}
+		roster.Store(&names)
 		slog.Debug("world championship", "sessions", len(all), "draw", len(draw.Rounds))
 	}
 	if b, err := json.Marshal(sched); err == nil {
@@ -135,10 +159,17 @@ func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *
 	return nil
 }
 
-func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts supervisor.Options) {
+func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts supervisor.Options, roster *atomic.Pointer[[]string]) {
 	interval := time.Duration(opts.IntervalSeconds * float64(time.Second))
 	reader := ocr.NewReader()
 	tracker := game.NewTracker()
+	tour := loadTournament()
+	publishTournament(pub, tour)
+	diag := diagnostics{since: time.Now()}
+	var debug *debugCapture
+	if opts.DebugCapture {
+		debug = newDebugCapture(debugDir)
+	}
 	var (
 		w, h        int
 		connected   bool
@@ -244,9 +275,23 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 				logErr("ocr", err)
 				break
 			}
+			if known := roster.Load(); known != nil {
+				for p := range reading.Names {
+					reading.Names[p] = game.MatchName(reading.Names[p], *known)
+				}
+			}
 			for _, e := range tracker.Update(reading) {
+				e.Favorite = game.IsFavorite(e.Player, opts.Favorites)
 				slog.Info("event", "type", e.Type, "player", e.Player, "value", e.Value)
 				pub.Event(e)
+				if tour.Add(schedule.Title(time.Now()), e) {
+					saveTournament(tour)
+					publishTournament(pub, tour)
+				}
+			}
+			diag.frame(time.Since(start), tracker.Rejected)
+			if tracker.Rejected && debug != nil {
+				debug.save(img)
 			}
 			publish(overlay)
 			slog.Debug("frame", "overlay", overlay, "scores", tracker.S.Scores, "took", time.Since(start).Round(time.Millisecond))
@@ -256,10 +301,127 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		default:
 			wait = focusEvery
 		}
+		if time.Since(diag.since) >= diagEvery {
+			diag.publish(pub, connected)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
 	}
+}
+
+// diagEvery is how often the diagnostic entities are updated.
+const diagEvery = 30 * time.Second
+
+// diagnostics collects frame statistics between two publishes.
+type diagnostics struct {
+	since            time.Time
+	frames, rejected int
+	took             time.Duration
+}
+
+func (d *diagnostics) frame(took time.Duration, rejected bool) {
+	d.frames++
+	d.took += took
+	if rejected {
+		d.rejected++
+	}
+}
+
+func (d *diagnostics) publish(pub *mqtt.Publisher, connected bool) {
+	payload := struct {
+		Connected   bool     `json:"connected"`
+		FrameMS     *int     `json:"frame_ms"`
+		RejectedPct *float64 `json:"rejected_pct"`
+	}{Connected: connected}
+	if d.frames > 0 {
+		ms := int((d.took / time.Duration(d.frames)).Milliseconds())
+		pct := math.Round(float64(d.rejected)*1000/float64(d.frames)) / 10
+		payload.FrameMS, payload.RejectedPct = &ms, &pct
+	}
+	if b, err := json.Marshal(payload); err == nil {
+		pub.Diagnostics(b)
+	}
+	*d = diagnostics{since: time.Now()}
+}
+
+const tournamentFile = "/data/tournament.json"
+
+func loadTournament() *game.Tournament {
+	t := &game.Tournament{}
+	if b, err := os.ReadFile(tournamentFile); err == nil {
+		if err := json.Unmarshal(b, t); err != nil {
+			slog.Warn("tournament statistics", "err", err)
+			t = &game.Tournament{}
+		}
+	}
+	return t
+}
+
+func saveTournament(t *game.Tournament) {
+	b, _ := json.Marshal(t)
+	tmp := tournamentFile + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err == nil {
+		err = os.Rename(tmp, tournamentFile)
+		if err != nil {
+			slog.Warn("tournament statistics", "err", err)
+		}
+	} else {
+		slog.Warn("tournament statistics", "err", err)
+	}
+}
+
+func publishTournament(pub *mqtt.Publisher, t *game.Tournament) {
+	if b, err := json.Marshal(t); err == nil {
+		pub.Tournament(b)
+	}
+}
+
+// debugDir is the app's own folder in the Home Assistant config
+// (addon_configs/<slug>/debug on the host).
+const debugDir = "/config/debug"
+
+// debugCapture saves the captured band of frames whose reading was
+// rejected, at most one every ten seconds and debugMax files in all.
+type debugCapture struct {
+	dir    string
+	n      int
+	last   time.Time
+	gaveUp bool
+}
+
+const debugMax = 200
+
+func newDebugCapture(dir string) *debugCapture {
+	files, _ := filepath.Glob(filepath.Join(dir, "*.png"))
+	return &debugCapture{dir: dir, n: len(files)}
+}
+
+func (d *debugCapture) save(img *image.RGBA) {
+	if img == nil || time.Since(d.last) < 10*time.Second {
+		return
+	}
+	if d.n >= debugMax {
+		if !d.gaveUp {
+			slog.Warn("debug capture full, delete files to continue", "dir", d.dir, "max", debugMax)
+			d.gaveUp = true
+		}
+		return
+	}
+	d.last = time.Now()
+	name := filepath.Join(d.dir, fmt.Sprintf("rejected-%s.png", d.last.Format("20060102-150405")))
+	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		slog.Warn("debug capture", "err", err)
+		return
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		slog.Warn("debug capture", "err", err)
+		return
+	}
+	d.n++
+	slog.Info("debug capture saved", "file", name)
 }

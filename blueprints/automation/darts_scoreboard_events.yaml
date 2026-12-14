@@ -3,9 +3,11 @@ blueprint:
   description: >-
     Run your own actions for the events of the Darts Scoreboard app (180,
     checkout, high finish, leg, set, match, match start, breaks, set and match
-    darts, nine-darters, visits). In every action the variables `player`
-    (name) and `value` (the points of a visit, the 180 count of the player,
-    or the checkout score) are available.
+    darts, nine-darters, visits, busts, missed set and match darts, deciding
+    and sudden-death legs, whitewashes and comebacks). In every action the
+    variables `player` (name), `value` (the points of a visit, the 180 count
+    of the player, or the checkout score) and `favorite` (true for a player
+    from the app's favourites) are available.
   domain: automation
   author: mxkissnr
   source_url: https://github.com/mxkissnr/darts-scoreboard-reader/blob/main/blueprints/automation/darts_scoreboard_events.yaml
@@ -52,6 +54,11 @@ blueprint:
           default: []
           selector:
             action: {}
+        on_no_score:
+          name: Bust or no score (inferred from the throwing order, may come one visit late)
+          default: []
+          selector:
+            action: {}
     results:
       name: Legs, sets and match
       icon: mdi:trophy
@@ -76,6 +83,16 @@ blueprint:
           default: []
           selector:
             action: {}
+        on_whitewash:
+          name: Whitewash (match won without losing a set, or a leg in legs format; also runs the match actions)
+          default: []
+          selector:
+            action: {}
+        on_comeback:
+          name: Comeback (match won after being two or more behind; `value` is the deficit)
+          default: []
+          selector:
+            action: {}
     match_flow:
       name: Match flow
       icon: mdi:timeline-clock
@@ -93,6 +110,26 @@ blueprint:
             action: {}
         on_match_dart:
           name: Player is at a match dart
+          default: []
+          selector:
+            action: {}
+        on_set_dart_missed:
+          name: Set dart missed (visit on a set finish without winning the leg)
+          default: []
+          selector:
+            action: {}
+        on_match_dart_missed:
+          name: Match dart missed (visit on a match finish without winning the leg)
+          default: []
+          selector:
+            action: {}
+        on_deciding_leg:
+          name: Deciding leg of the match starts
+          default: []
+          selector:
+            action: {}
+        on_sudden_death:
+          name: Sudden-death leg starts
           default: []
           selector:
             action: {}
@@ -190,12 +227,55 @@ triggers:
       entity_id: !input event_entity
     options:
       event_type: "nine_darter"
+  - trigger: event.received
+    id: "no_score"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "no_score"
+  - trigger: event.received
+    id: "set_dart_missed"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "set_dart_missed"
+  - trigger: event.received
+    id: "match_dart_missed"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "match_dart_missed"
+  - trigger: event.received
+    id: "deciding_leg"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "deciding_leg"
+  - trigger: event.received
+    id: "sudden_death"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "sudden_death"
+  - trigger: event.received
+    id: "whitewash"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "whitewash"
+  - trigger: event.received
+    id: "comeback"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "comeback"
 
 conditions: !input only_if
 
 variables:
   player: "{{ trigger.to_state.attributes.player | default('') }}"
   value: "{{ trigger.to_state.attributes.value | default(0) | int(0) }}"
+  favorite: "{{ trigger.to_state.attributes.favorite | default(false) }}"
 
 actions:
   - choose:
@@ -253,3 +333,31 @@ actions:
           - condition: trigger
             id: "nine_darter"
         sequence: !input on_nine_darter
+      - conditions:
+          - condition: trigger
+            id: "no_score"
+        sequence: !input on_no_score
+      - conditions:
+          - condition: trigger
+            id: "set_dart_missed"
+        sequence: !input on_set_dart_missed
+      - conditions:
+          - condition: trigger
+            id: "match_dart_missed"
+        sequence: !input on_match_dart_missed
+      - conditions:
+          - condition: trigger
+            id: "deciding_leg"
+        sequence: !input on_deciding_leg
+      - conditions:
+          - condition: trigger
+            id: "sudden_death"
+        sequence: !input on_sudden_death
+      - conditions:
+          - condition: trigger
+            id: "whitewash"
+        sequence: !input on_whitewash
+      - conditions:
+          - condition: trigger
+            id: "comeback"
+        sequence: !input on_comeback

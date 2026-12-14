@@ -14,6 +14,12 @@ configuration:
   world_championship:
     name: World Championship schedule
     description: During the PDC World Championship (December to early January), fetches the schedule and results from the English Wikipedia page every 5 minutes. Results usually appear there a few minutes after a match ends.
+  favorites:
+    name: Favourite players
+    description: Full names or surnames. Events of these players carry favorite true, and the sensor "Next match of a favourite" shows their next world championship match.
+  debug_capture:
+    name: Debug capture
+    description: Saves the scoreboard area of readings the darts rules rejected as PNG to the app's config folder (addon_configs, folder debug), at most one every 10 seconds and 200 in all. The images come from TV broadcasts; keep them private.
   debug_logging:
     name: Debug logging
     description: Log every frame reading.

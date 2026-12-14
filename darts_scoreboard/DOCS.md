@@ -13,7 +13,7 @@ One device, **Darts Scoreboard**, with:
 | `sensor.darts_scoreboard_p1_sets`, `_legs` | Sets and legs |
 | `sensor.darts_scoreboard_p1_finish` | Checkout path shown on screen, e.g. `T20 D6` |
 | `sensor.darts_scoreboard_p1_180s` | 180s in this match |
-| `sensor.darts_scoreboard_p1_average` | Three-dart average in this match, from the visits seen on screen (busts and visits of 0 do not change the score and are missed, so it reads slightly high) |
+| `sensor.darts_scoreboard_p1_average` | Three-dart average in this match, from the visits seen on screen. Busts and visits of 0 do not change the score; they are counted when the throwing order shows them (see `no_score`), otherwise missed, so it can read slightly high |
 | `sensor.darts_scoreboard_p1_high_checkout` | Highest checkout in this match |
 | `sensor.darts_scoreboard_p1_100s` / `_140s` | Visits of 100-139 / 140-179 in this match |
 | `sensor.darts_scoreboard_match_180s` | 180s of both players in this match |
@@ -21,11 +21,16 @@ One device, **Darts Scoreboard**, with:
 | `binary_sensor.darts_scoreboard_wm_session` | On from ten minutes before a world championship session until all its matches have a result on Wikipedia (at most six hours) |
 | `sensor.darts_scoreboard_wm_bracket` | Time of the last update; attribute `rounds` holds the draw: seven lists of places (128, 64, 32, 16, 8, 4, 2), each with player `n`, seed and score `s` once known. Place 2k and 2k+1 of a round play each other; the winner moves to place k of the next round. Attribute `players` maps each qualifier to country code `c` (as on Wikipedia, e.g. ENG, GER) and PDC Order of Merit place `r` (ranked qualifiers only) |
 | `sensor.darts_scoreboard_wm_schedule` | Start of the next world championship session; attribute `sessions` holds the last session that started and the next ones (up to eight), each with its matches: players, score in sets, winner, legs of each set |
+| `sensor.darts_scoreboard_favorite_next_match` | Start of the next world championship session with an open match of a favourite (option `favorites`); attributes `round`, `p1`, `p2` |
+| `sensor.darts_scoreboard_tournament_180s`, `_nine_darters`, `_matches`, `_high_checkout` | Totals of the matches the app saw during this world championship (outside it: since 11 January); `high_checkout` has attributes `player` and `edition`. Kept across restarts |
+| `binary_sensor.darts_scoreboard_connected` | Diagnostic: adb connection to the TV device, updated every 30 s |
+| `sensor.darts_scoreboard_frame_time` | Diagnostic: mean time per frame over the last 30 s (unknown while no watched app is open) |
+| `sensor.darts_scoreboard_rejected_readings` | Diagnostic: share of frames in the last 30 s with a reading the darts rules rejected; a high value means the field positions do not fit |
 | `sensor.darts_scoreboard_last_thrower` / `next_thrower` | Player whose score changed last / the other one |
 | `sensor.darts_scoreboard_phase` | `off` (no watched app in front), `playing`, `break` (scoreboard gone for over a minute during a match), `finished` (match won) |
 | `binary_sensor.darts_scoreboard_p1_on_finish` | Score can be checked out (170 or less, no bogey number) |
 | `binary_sensor.darts_scoreboard_overlay` | Scoreboard currently on screen |
-| `event.darts_scoreboard_event` | see below, each with `player` and `value` |
+| `event.darts_scoreboard_event` | see below, each with `player` and `value`, and `favorite: true` for a favourite player |
 
 Events:
 
@@ -39,6 +44,12 @@ Events:
 | `high_finish` | Checkout of 100 or more | checkout |
 | `leg_won`, `set_won`, `match_won` | Counters moved; the match format comes from the scoreboard header ("First to 3", or "Best of 5" read as first to 3); in the deciding set a player needs two clear legs, with a sudden-death leg at two legs past the usual count (world championship rule) | `leg_won`: 0, or 1 / 2 when the same leg also won the set / match; sets for `set_won` |
 | `nine_darter` | A leg seen from 501 won in three visits | checkout |
+| `no_score` | A visit that left the score unchanged (bust or no score). Visits alternate, so it is inferred when the same player scores twice in a row, or wins the leg right after their own visit; it can come one visit late. Not inferred when both scores changed while the scoreboard was hidden | |
+| `set_dart_missed` / `match_dart_missed` | A player who was on a set / match finish ended the next visit without winning the leg. The picture does not show which darts were aimed at a double: it means the player had the chance in that visit | score that was left |
+| `deciding_leg` | The next leg decides the match for either player | |
+| `sudden_death` | The sudden-death leg of the deciding set starts (instead of `deciding_leg`) | |
+| `whitewash` | With `match_won`: the loser won no set (no leg in a legs-only match) | |
+| `comeback` | With `match_won`: the winner was two or more sets (legs) behind during the match | largest deficit |
 | `break_started` / `break_ended` | Scoreboard gone for over a minute during a match / back | |
 
 Example automation trigger:
@@ -67,10 +78,16 @@ conditions:
 - **Capture mode** `screencap` (default) takes a screenshot per frame and reads only the screen rows that contain the scoreboard (about 0.6 s at 4K).
 - **Capture mode** `stream` instead keeps a continuous screen recording running (1080p H.264, decoded with ffmpeg), so a frame is ready at once: events arrive about a second earlier. It costs about a quarter of a CPU core more while a watched app is open. The device stops a recording after three minutes; the app restarts it, which leaves a gap of about a second.
 - Fields are read with tesseract. A value only counts after two identical readings in a row; legs, sets and 180s count from the first frame.
+- During the world championship, a player name read from the scoreboard is replaced by the closest qualifier name from the draw when exactly one is within one edit (two from eight letters); short names must match exactly.
 - A 180 is a score drop of exactly 180, or the 180 graphic appearing when the drop itself was missed.
 - A checkout is a leg won; its value is the score the winner had left.
 
 - **World Championship schedule** (option `world_championship`, on by default): from December to 10 January the app reads the order of play and the results from the English Wikipedia page of the PDC World Darts Championship every five minutes (via Wikipedia's API, nothing else is contacted). Volunteers update that page, usually a few minutes after a match ends, so it has results but no live scores; the match on TV is live through the scoreboard sensors. Turn the option off to make no requests outside your network.
+
+## Options
+
+- **Favourite players** (`favorites`): full names or surnames. Events of these players carry `favorite: true`, and `favorite_next_match` shows the start of their next world championship match.
+- **Debug capture** (`debug_capture`, off by default): when the darts rules reject a reading, the captured scoreboard area is saved as PNG to the app's config folder (`addon_configs/<app>/debug` on the host, reachable over Samba or the file editor), at most one every 10 seconds and 200 files in all; delete them to continue. The images help to add test cases for misreads. They come from TV broadcasts: keep them private and do not upload them.
 
 The field positions fit the scoreboard graphic used at the 2027 world championship. Other tournaments may use a different graphic.
 

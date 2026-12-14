@@ -19,6 +19,10 @@ init: false
 hassio_api: true
 services:
   - mqtt:need
+# The app's own folder (addon_configs/<slug> on the host), only for the
+# optional debug captures.
+map:
+  - addon_config:rw
 options:
   shield_host: ""
   interval_seconds: 0.5
@@ -26,6 +30,8 @@ options:
   apps:
     - com.zattoo.player
   world_championship: true
+  favorites: []
+  debug_capture: false
   debug_logging: false
 schema:
   shield_host: str
@@ -34,4 +40,7 @@ schema:
   apps:
     - str
   world_championship: bool
+  favorites:
+    - str
+  debug_capture: bool
   debug_logging: bool

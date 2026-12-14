@@ -173,3 +173,30 @@ func Window(all []Session, now time.Time, n int) []Session {
 	i = max(0, i-1)
 	return all[i:min(len(all), i+n)]
 }
+
+// Upcoming is one open match with its session start.
+type Upcoming struct {
+	Start time.Time `json:"start"`
+	Round string    `json:"round"`
+	P1    string    `json:"p1"`
+	P2    string    `json:"p2"`
+}
+
+// NextFor finds the earliest open match of a player for whom match is
+// true, in a session that started at most six hours ago (the page may lag
+// behind the result). nil when there is none.
+func NextFor(all []Session, now time.Time, match func(string) bool) *Upcoming {
+	var next *Upcoming
+	for _, s := range all {
+		if s.Start.Before(now.Add(-6*time.Hour)) || (next != nil && !s.Start.Before(next.Start)) {
+			continue
+		}
+		for _, m := range s.Matches {
+			if m.Winner == 0 && (match(m.P1) || match(m.P2)) {
+				next = &Upcoming{s.Start, m.Round, m.P1, m.P2}
+				break
+			}
+		}
+	}
+	return next
+}

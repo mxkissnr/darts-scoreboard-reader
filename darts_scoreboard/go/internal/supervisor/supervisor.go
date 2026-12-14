@@ -24,6 +24,11 @@ type Options struct {
 	// WorldChampionship fetches the PDC World Championship schedule and
 	// results from Wikipedia during the tournament.
 	WorldChampionship bool `json:"world_championship"`
+	// Favorites are player names (full name or surname) whose events carry
+	// favorite: true.
+	Favorites []string `json:"favorites"`
+	// DebugCapture saves the scoreboard band of rejected readings.
+	DebugCapture bool `json:"debug_capture"`
 }
 
 // LoadOptions reads /data/options.json written by the Supervisor.

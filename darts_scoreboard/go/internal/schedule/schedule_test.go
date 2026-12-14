@@ -136,3 +136,23 @@ func TestParsePlayers(t *testing.T) {
 		}
 	}
 }
+
+func TestNextFor(t *testing.T) {
+	d := func(day, h int) time.Time { return time.Date(2026, 12, day, h, 0, 0, 0, time.UTC) }
+	all := []Session{
+		{Start: d(18, 19), Matches: []Match{{P1: "Luke Littler", P2: "A", Winner: 1}}},
+		{Start: d(20, 12), Matches: []Match{{P1: "B", P2: "C"}, {Round: "2", P1: "D", P2: "Luke Littler"}}},
+		{Start: d(22, 19), Matches: []Match{{P1: "Luke Littler", P2: "E"}}},
+	}
+	fav := func(n string) bool { return n == "Luke Littler" }
+	got := NextFor(all, d(19, 10), fav)
+	if got == nil || !got.Start.Equal(d(20, 12)) || got.P1 != "D" || got.Round != "2" {
+		t.Fatalf("got %+v", got)
+	}
+	if got := NextFor(all, d(22, 21), fav); got == nil || !got.Start.Equal(d(22, 19)) {
+		t.Fatalf("running session: %+v", got)
+	}
+	if got := NextFor(all, d(19, 10), func(string) bool { return false }); got != nil {
+		t.Fatalf("no favourite: %+v", got)
+	}
+}

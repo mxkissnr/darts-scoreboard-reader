@@ -38,8 +38,8 @@ type State struct {
 	// OnFinish is true while a player's score can be checked out.
 	OnFinish [2]bool
 	// Match statistics from the visits seen on screen. Visits that leave
-	// the score unchanged (busts, no score) are not visible, so the
-	// average is slightly high.
+	// the score unchanged (busts, no score) are inferred from the throwing
+	// order where it is known (see noScore).
 	Points, Visits, HighCheckout, Count100, Count140 [2]int
 	// LastVisit is the latest visit seen, by LastVisitBy.
 	LastVisit   int
@@ -80,6 +80,8 @@ type Event struct {
 	Type   string `json:"event_type"`
 	Player string `json:"player,omitempty"`
 	Value  int    `json:"value,omitempty"`
+	// Favorite is set by the caller when the player is a favourite.
+	Favorite bool `json:"favorite,omitempty"`
 }
 
 // Event types.
@@ -97,11 +99,21 @@ const (
 	EvBreak      = "break_started"
 	EvBreakEnd   = "break_ended"
 	EvNineDarter = "nine_darter"
+	EvNoScore    = "no_score"
+	// EvSetDartMissed and EvMatchDartMissed: a player on a set or match
+	// finish ended the next visit without winning the leg.
+	EvSetDartMissed   = "set_dart_missed"
+	EvMatchDartMissed = "match_dart_missed"
+	EvDecidingLeg     = "deciding_leg"
+	EvSuddenDeath     = "sudden_death"
+	EvWhitewash       = "whitewash"
+	EvComeback        = "comeback"
 )
 
 // EventTypes lists every type, for the Home Assistant event entity.
 var EventTypes = []string{Ev180, EvCheckout, EvHighFinish, EvLegWon, EvSetWon, EvMatchWon,
-	EvVisit, EvSetDart, EvMatchDart, EvStarted, EvBreak, EvBreakEnd, EvNineDarter}
+	EvVisit, EvSetDart, EvMatchDart, EvStarted, EvBreak, EvBreakEnd, EvNineDarter,
+	EvNoScore, EvSetDartMissed, EvMatchDartMissed, EvDecidingLeg, EvSuddenDeath, EvWhitewash, EvComeback}
 
 // Values of a leg_won event: whether the leg also decided the set or match,
 // so an automation can show only the biggest effect.
@@ -115,6 +127,9 @@ const (
 // then compares accepted values to find events.
 type Tracker struct {
 	S State
+	// Rejected is set by Update when a confirmed reading broke the rules
+	// (a count that jumped, a score that rose within a leg).
+	Rejected bool
 
 	pending map[string]string
 	known   map[string]bool
@@ -137,6 +152,15 @@ type Tracker struct {
 	// says the leg was seen from 501, the condition for a nine-darter.
 	legVisits [2]int
 	fromStart [2]bool
+	// legLast is the player whose score dropped last in this leg, -1 at
+	// the start of a leg or when both dropped in the same frame.
+	legLast int
+	// chance is set_dart or match_dart while the player is on such a
+	// finish, as of the previous frame.
+	chance [2]string
+	// behind is the largest deficit each player had in this match, in sets
+	// (or legs when the board shows no sets).
+	behind [2]int
 }
 
 type blockedScore struct {
@@ -152,7 +176,7 @@ const resyncAfter = 3 * time.Second
 
 // NewTracker returns an empty tracker.
 func NewTracker() *Tracker {
-	return &Tracker{S: State{LastThrower: -1, Phase: PhaseOff}, pending: map[string]string{}, known: map[string]bool{}, now: time.Now, legsPerSet: 3}
+	return &Tracker{S: State{LastThrower: -1, Phase: PhaseOff}, pending: map[string]string{}, known: map[string]bool{}, now: time.Now, legsPerSet: 3, legLast: -1}
 }
 
 // stable records a raw value and reports whether it is now confirmed and
@@ -182,6 +206,7 @@ var (
 func (t *Tracker) Update(r Reading) []Event {
 	var ev []Event
 	s := &t.S
+	t.Rejected = false
 
 	if m := firstToRe.FindStringSubmatch(r.Header); m != nil && t.stable("firstto", m[1]) {
 		s.FirstTo, _ = strconv.Atoi(m[1])
@@ -217,6 +242,7 @@ func (t *Tracker) Update(r Reading) []Event {
 				t.known = map[string]bool{}
 				t.lastLow = [2]int{}
 				t.legsPerSet = 3
+				t.legLast, t.chance, t.behind = -1, [2]string{}, [2]int{}
 			}
 			t.pair = s.Names
 			s.Phase = PhasePlaying
@@ -236,8 +262,10 @@ func (t *Tracker) Update(r Reading) []Event {
 			sets[p], setsOK[p] = *r.Sets[p], true
 		}
 		// A count only stays or goes up by one; anything else is a misread.
+		read := setsOK[p]
 		setsOK[p] = setsOK[p] && sets[p] <= maxCount &&
 			(!t.known[k] || sets[p] == s.Sets[p] || sets[p] == s.Sets[p]+1)
+		t.Rejected = t.Rejected || read && !setsOK[p]
 		setWon[p] = setsOK[p] && t.known[k] && sets[p] == s.Sets[p]+1
 		if setWon[p] {
 			t.lastSetWon = t.now()
@@ -257,8 +285,10 @@ func (t *Tracker) Update(r Reading) []Event {
 		// Legs go back to 0 after a set, possibly a frame after the sets
 		// column changed.
 		reset := legs[p] == 0 && t.now().Sub(t.lastSetWon) < 30*time.Second
+		read := legsOK[p]
 		legsOK[p] = legsOK[p] && legs[p] <= maxCount &&
 			(!t.known[k] || legs[p] == s.Legs[p] || legs[p] == s.Legs[p]+1 || reset)
+		t.Rejected = t.Rejected || read && !legsOK[p]
 		legWon[p] = setWon[p] || (legsOK[p] && t.known[k] && legs[p] == s.Legs[p]+1)
 	}
 	var decided [2]int
@@ -274,6 +304,7 @@ func (t *Tracker) Update(r Reading) []Event {
 		if won {
 			decided[p] = LegMatch
 			ev = append(ev, Event{Type: EvMatchWon, Player: s.Names[p], Value: s.FirstTo})
+			ev = append(ev, t.matchEnd(p)...)
 			s.Phase = PhaseFinished
 		}
 		if setsOK[p] {
@@ -290,6 +321,11 @@ func (t *Tracker) Update(r Reading) []Event {
 			continue
 		}
 		if co := t.lastLow[p]; co > 0 && !noCheckout[co] {
+			if t.legLast == p {
+				// The winner also had the visit before: the loser's visit in
+				// between left the score unchanged.
+				ev = append(ev, t.noScore(1-p)...)
+			}
 			s.visit(p, co)
 			t.legVisits[p]++
 			if t.fromStart[p] && t.legVisits[p] == 3 {
@@ -307,8 +343,14 @@ func (t *Tracker) Update(r Reading) []Event {
 		t.lastLow = [2]int{}
 		t.legVisits = [2]int{}
 		t.fromStart = [2]bool{}
+		t.legLast, t.chance = -1, [2]string{}
+		if s.Phase != PhaseFinished {
+			ev = append(ev, t.nextLeg()...)
+		}
 	}
+	t.trackDeficit()
 
+	var visited [2]bool
 	for p := 0; p < 2; p++ {
 		k := key("score", p)
 		score, ok := t.confirmNum(k, r.Scores[p])
@@ -320,12 +362,14 @@ func (t *Tracker) Update(r Reading) []Event {
 		// No visit leaves 1. A score only goes up when a new leg starts,
 		// and then to a start value (501, or 301/701/1001 in other formats).
 		if !ok || score == 1 || score > 1001 {
+			t.Rejected = t.Rejected || ok
 			continue
 		}
 		if t.known[k] && score > s.Scores[p] && !startScores[score] {
 			b := &t.blocked[p]
 			if b.v != score {
 				*b = blockedScore{score, t.now()}
+				t.Rejected = true
 				continue
 			}
 			if t.now().Sub(b.since) < resyncAfter {
@@ -339,8 +383,12 @@ func (t *Tracker) Update(r Reading) []Event {
 		}
 		t.blocked[p] = blockedScore{}
 		if visit := s.Scores[p] - score; t.known[k] && !legWon[0] && !legWon[1] && visit > 0 && visit <= 180 {
+			if t.chance[p] != "" {
+				ev = append(ev, Event{Type: t.chance[p] + "_missed", Player: s.Names[p], Value: s.Scores[p]})
+			}
 			s.visit(p, visit)
 			t.legVisits[p]++
+			visited[p] = true
 			ev = append(ev, Event{Type: EvVisit, Player: s.Names[p], Value: visit})
 		}
 		if t.known[k] && !legWon[0] && !legWon[1] && s.Scores[p]-score == 180 {
@@ -360,6 +408,8 @@ func (t *Tracker) Update(r Reading) []Event {
 			t.lastLow[p] = score
 		}
 	}
+
+	ev = append(ev, t.order(visited)...)
 
 	// The 180 tile appears for a few seconds after each 180. Its number is
 	// not reliable (it showed the same total after two 180s), so only its

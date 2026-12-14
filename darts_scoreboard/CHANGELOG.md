@@ -6,6 +6,13 @@ Versions below 1.0.0 are work in progress: entities, events and options can stil
 
 - **New sensor `wm_bracket`: the full world championship draw from the first round to the final, with seeds and scores, from the same Wikipedia page, and attribute `players` with each qualifier's country and PDC Order of Merit place (for the ranked qualifiers).**
 - **New binary sensor `wm_session`: on from ten minutes before a world championship session until all its matches have a result (at most six hours), so automations can follow the schedule.**
+- **Busts and visits of 0 are inferred from the throwing order: new event `no_score`, and the average counts them.**
+- **New events `set_dart_missed` and `match_dart_missed`, `deciding_leg` and `sudden_death`, and `whitewash` and `comeback` together with `match_won`. The blueprint has inputs for all of them.**
+- **During the world championship, misread player names are corrected with the names from the draw.**
+- **New option `favorites`: events of these players carry `favorite: true`, and the new sensor `favorite_next_match` shows their next world championship match.**
+- **Tournament statistics: 180s, nine-darters, matches and the highest checkout of the matches seen during the world championship, kept across restarts.**
+- **Diagnostic entities: TV connection, time per frame and the share of rejected readings.**
+- **New option `debug_capture`: saves the scoreboard area of rejected readings to the app's config folder, to help add test cases.**
 
 ## 0.4.0
 

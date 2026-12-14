@@ -57,12 +57,15 @@ func (t *Tracker) finishes() []Event {
 	for p := 0; p < 2; p++ {
 		sc := s.Scores[p]
 		on := t.known[key("score", p)] && sc >= 2 && sc <= 170 && !noCheckout[sc]
-		if on && !s.OnFinish[p] {
-			if typ := t.decider(p); typ != "" {
-				ev = append(ev, Event{Type: typ, Player: s.Names[p], Value: sc})
-			}
+		typ := ""
+		if on {
+			typ = t.decider(p)
+		}
+		if on && !s.OnFinish[p] && typ != "" {
+			ev = append(ev, Event{Type: typ, Player: s.Names[p], Value: sc})
 		}
 		s.OnFinish[p] = on
+		t.chance[p] = typ
 	}
 	return ev
 }
@@ -106,4 +109,83 @@ func (t *Tracker) legWinsSet(p int) bool {
 		return true
 	}
 	return mine >= need && mine-theirs >= 2
+}
+
+// order infers unseen visits from the throwing order: visits alternate, so
+// when the same player scores twice in a row the opponent's visit in
+// between left the score unchanged (a bust or no score). When both scores
+// changed in the same frame the order is unknown.
+func (t *Tracker) order(visited [2]bool) []Event {
+	switch {
+	case visited[0] && visited[1]:
+		t.legLast = -1
+	case visited[0] || visited[1]:
+		p := 0
+		if visited[1] {
+			p = 1
+		}
+		var ev []Event
+		if t.legLast == p {
+			ev = t.noScore(1 - p)
+		}
+		t.legLast = p
+		return ev
+	}
+	return nil
+}
+
+// noScore counts a visit of 0 for player p.
+func (t *Tracker) noScore(p int) []Event {
+	s := &t.S
+	ev := []Event{}
+	if t.chance[p] != "" {
+		ev = append(ev, Event{Type: t.chance[p] + "_missed", Player: s.Names[p], Value: s.Scores[p]})
+	}
+	s.visit(p, 0)
+	t.legVisits[p]++
+	return append(ev, Event{Type: EvNoScore, Player: s.Names[p]})
+}
+
+// nextLeg reports a deciding or sudden-death leg after a leg ended.
+func (t *Tracker) nextLeg() []Event {
+	s := t.S
+	switch {
+	case t.decidingSet() && s.Legs[0] == t.legsPerSet+2 && s.Legs[1] == t.legsPerSet+2:
+		return []Event{{Type: EvSuddenDeath}}
+	case t.known[key("sets", 0)] && t.known[key("sets", 1)]:
+		if t.decidingSet() && t.legWinsSet(0) && t.legWinsSet(1) {
+			return []Event{{Type: EvDecidingLeg}}
+		}
+	case s.FirstTo > 0 && t.known[key("legs", 0)] && s.Legs[0] == s.FirstTo-1 && s.Legs[1] == s.FirstTo-1:
+		return []Event{{Type: EvDecidingLeg}}
+	}
+	return nil
+}
+
+// score is the match score of player p: sets, or legs when the board shows
+// no sets.
+func (t *Tracker) score(p int) int {
+	if t.known[key("sets", p)] {
+		return t.S.Sets[p]
+	}
+	return t.S.Legs[p]
+}
+
+func (t *Tracker) trackDeficit() {
+	for p := 0; p < 2; p++ {
+		t.behind[p] = max(t.behind[p], t.score(1-p)-t.score(p))
+	}
+}
+
+// matchEnd reports a whitewash or a comeback of winner p. It runs before
+// the winning count is stored, so the loser's score is final.
+func (t *Tracker) matchEnd(p int) []Event {
+	var ev []Event
+	if t.score(1-p) == 0 {
+		ev = append(ev, Event{Type: EvWhitewash, Player: t.S.Names[p]})
+	}
+	if t.behind[p] >= 2 {
+		ev = append(ev, Event{Type: EvComeback, Player: t.S.Names[p], Value: t.behind[p]})
+	}
+	return ev
 }
