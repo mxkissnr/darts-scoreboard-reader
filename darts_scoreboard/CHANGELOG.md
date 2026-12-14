@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.6.3
+
+- **The end of a match is now detected from the "WINNER" banner that replaces the scoreboard after the match-winning dart. The last checkout, leg, set and match_won are reported, even though the scoreboard never shows the final leg.**
+
 ## 0.6.2
 
 - **A score read with one digit lost (310 read as 30) no longer counts; it caused a false set dart.**

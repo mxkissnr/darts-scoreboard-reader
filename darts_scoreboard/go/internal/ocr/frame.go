@@ -115,7 +115,13 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 
 	visible := Overlay(img, w, h)
 	if !visible {
-		return r, false, nil
+		label, err := read(fields["winner_label"])
+		if err != nil || !strings.Contains(strings.ToUpper(label), "WINNER") {
+			return r, false, err
+		}
+		name, err := read(fields["winner_name"])
+		r.Winner = Name(name)
+		return r, false, err
 	}
 	hdr, err := read(fields["header"])
 	if err != nil {

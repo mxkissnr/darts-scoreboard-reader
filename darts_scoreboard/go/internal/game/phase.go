@@ -1,5 +1,7 @@
 package game
 
+import "strings"
+
 import "time"
 
 // Match phases, for the Home Assistant phase sensor.
@@ -186,6 +188,46 @@ func (t *Tracker) trackDeficit() {
 
 // matchEnd reports a whitewash or a comeback of winner p. It runs before
 // the winning count is stored, so the loser's score is final.
+// winnerShown handles the "WINNER" banner: the broadcast shows it in place
+// of the scoreboard after the match-winning dart, so the board never shows
+// the last leg. Once the banner is read twice, the final score is fed as if
+// the board had shown it, which emits the checkout, leg, set and match.
+func (t *Tracker) winnerShown(r Reading) []Event {
+	s := &t.S
+	if r.Overlay || r.Winner == "" || s.Phase == PhaseFinished || s.FirstTo == 0 {
+		return nil
+	}
+	w := MatchName(r.Winner, s.Names[:])
+	p := -1
+	for i, n := range s.Names {
+		if n != "" && strings.EqualFold(w, n) {
+			p = i
+		}
+	}
+	if p < 0 || !t.stable("winner", w) {
+		return nil
+	}
+	sets, legs := s.Sets, s.Legs
+	if t.known[key("sets", p)] {
+		sets[p], legs = s.FirstTo, [2]int{}
+	} else {
+		legs[p] = s.FirstTo
+	}
+	f := Reading{Names: s.Names, Header: r.Header, Overlay: true}
+	for i := 0; i < 2; i++ {
+		start := 501
+		f.Sets[i], f.Legs[i], f.Scores[i] = &sets[i], &legs[i], &start
+	}
+	var ev []Event
+	for i := 0; i < 2 && s.Phase != PhaseFinished; i++ {
+		ev = append(ev, t.Update(f)...)
+	}
+	if ev == nil {
+		ev = []Event{}
+	}
+	return ev
+}
+
 func (t *Tracker) matchEnd(p int) []Event {
 	var ev []Event
 	if t.score(1-p) == 0 {

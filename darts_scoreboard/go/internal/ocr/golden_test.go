@@ -87,6 +87,9 @@ func summary(r game.Reading, overlay, withFinish bool) string {
 	if r.TileCount != nil {
 		s += fmt.Sprintf(" | tile=%d", *r.TileCount)
 	}
+	if r.Winner != "" {
+		s += " | winner=" + r.Winner
+	}
 	return s
 }
 

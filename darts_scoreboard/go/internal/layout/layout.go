@@ -52,6 +52,10 @@ func Fields() []Field {
 		Field{"header", Text, image.Rect(2605, 1695, 3260, 1755)},
 		Field{"tile_count", Digits, image.Rect(220, 1750, 620, 1920)},
 		Field{"tile_label", Text, image.Rect(220, 1920, 580, 2000)},
+		// The banner that replaces the scoreboard when a match ends: the
+		// winner's name above a large "WINNER".
+		Field{"winner_name", Text, image.Rect(2700, 1735, 3560, 1810)},
+		Field{"winner_label", Text, image.Rect(2700, 1830, 3560, 1990)},
 	)
 	return f
 }

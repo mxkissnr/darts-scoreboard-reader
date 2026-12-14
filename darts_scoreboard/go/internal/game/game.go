@@ -22,6 +22,9 @@ type Reading struct {
 	TileCount     *int // the "Match 180s" tile, nil when not shown
 	Header        string
 	Overlay       bool // the scoreboard graphic was on screen
+	// Winner is the name on the "WINNER" banner that replaces the
+	// scoreboard when a match ends.
+	Winner string
 }
 
 // State is the accepted match state.
@@ -209,6 +212,9 @@ var (
 
 // Update feeds one frame and returns the events it completed.
 func (t *Tracker) Update(r Reading) []Event {
+	if ev := t.winnerShown(r); ev != nil {
+		return ev
+	}
 	var ev []Event
 	s := &t.S
 	t.Rejected = false

@@ -703,3 +703,33 @@ func TestPartialPathOnlyAtTheOche(t *testing.T) {
 		t.Fatalf("finish %q", tr.S.Finish[0])
 	}
 }
+
+func TestWinnerBanner(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 2, 0), frame(40, 501, 0, 0, 2, 0))
+	// The board goes away after the match dart; the banner shows instead.
+	b := Reading{Winner: "Andersen"}
+	got := feed(tr, b)
+	want := []string{EvMatchWon, EvWhitewash, EvSetWon}
+	for _, w := range want {
+		found := false
+		for _, e := range got {
+			found = found || e.Type == w && e.Player == "Anderson"
+		}
+		if !found {
+			t.Errorf("no %s in %v", w, got)
+		}
+	}
+	if tr.S.Phase != PhaseFinished {
+		t.Fatalf("phase %s", tr.S.Phase)
+	}
+	if ev := feed(tr, b, frame(501, 501, 0, 0, 3, 0)); len(ev) != 0 {
+		t.Fatalf("again: %v", ev)
+	}
+	// An unknown name does nothing.
+	tr = NewTracker()
+	feed(tr, frame(40, 501, 0, 0, 2, 0))
+	if ev := feed(tr, Reading{Winner: "Price"}); len(ev) != 0 {
+		t.Fatalf("got %v", ev)
+	}
+}
