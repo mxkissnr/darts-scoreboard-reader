@@ -6,6 +6,8 @@ Versions below 1.0.0 are work in progress: entities, events and options can stil
 
 - **New event `nine_darter`: a leg seen from 501 won in three visits.**
 - **`leg_won` now says whether the same leg also won the set (value 1) or the match (value 2), so an automation can show only the biggest effect. The blueprint runs its leg actions only for legs that decide neither, and has new inputs for visits and nine-darters.**
+- **Match formats shown as "Best of 11" are understood (first to 6).**
+- **In the deciding set (both players one set from the match) a leg only wins the set with two clear legs, and a sudden-death leg decides when both reach two legs past the usual count, as at the world championship. Set and match darts follow this rule.**
 
 ## 0.3.1
 

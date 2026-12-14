@@ -71,7 +71,7 @@ func (t *Tracker) finishes() []Event {
 func (t *Tracker) decider(p int) string {
 	s := t.S
 	if t.known[key("sets", p)] {
-		if s.Legs[p] != t.legsPerSet-1 {
+		if !t.legWinsSet(p) {
 			return ""
 		}
 		if s.FirstTo > 0 && s.Sets[p] == s.FirstTo-1 {
@@ -83,4 +83,27 @@ func (t *Tracker) decider(p int) string {
 		return EvMatchDart
 	}
 	return ""
+}
+
+// decidingSet is true while both players are one set from the match.
+func (t *Tracker) decidingSet() bool {
+	s := t.S
+	return s.FirstTo > 0 && s.Sets[0] == s.FirstTo-1 && s.Sets[1] == s.FirstTo-1
+}
+
+// legWinsSet says whether winning the current leg wins player p the set.
+// In the deciding set a player must lead by two clear legs (the world
+// championship rule); when both reach two legs past the usual count
+// (5-5 in sets of first to 3) one sudden-death leg decides.
+func (t *Tracker) legWinsSet(p int) bool {
+	s := t.S
+	need := t.legsPerSet
+	mine, theirs := s.Legs[p]+1, s.Legs[1-p]
+	if !t.decidingSet() {
+		return mine == need
+	}
+	if s.Legs[p] == need+2 && theirs == need+2 {
+		return true
+	}
+	return mine >= need && mine-theirs >= 2
 }

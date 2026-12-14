@@ -34,7 +34,7 @@ Events:
 | `set_dart` / `match_dart` | A player gets on a finish in a leg that would win the set / match | score left |
 | `checkout` | Leg won; the score the winner had left | checkout |
 | `high_finish` | Checkout of 100 or more | checkout |
-| `leg_won`, `set_won`, `match_won` | Counters moved; the match format ("First to 3") comes from the scoreboard header | `leg_won`: 0, or 1 / 2 when the same leg also won the set / match; sets for `set_won` |
+| `leg_won`, `set_won`, `match_won` | Counters moved; the match format comes from the scoreboard header ("First to 3", or "Best of 5" read as first to 3); in the deciding set a player needs two clear legs, with a sudden-death leg at two legs past the usual count (world championship rule) | `leg_won`: 0, or 1 / 2 when the same leg also won the set / match; sets for `set_won` |
 | `nine_darter` | A leg seen from 501 won in three visits | checkout |
 | `break_started` / `break_ended` | Scoreboard gone for over a minute during a match / back | |
 

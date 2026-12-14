@@ -448,3 +448,43 @@ func hasEvent(ev []Event, typ, player string, value int) bool {
 	}
 	return false
 }
+
+func TestBestOfHeader(t *testing.T) {
+	tr := NewTracker()
+	f := frame(501, 501, 0, 0, 0, 0)
+	f.Header = "Final - Best of 11"
+	tr.Update(f)
+	tr.Update(f)
+	if tr.S.FirstTo != 6 {
+		t.Fatalf("first to %d", tr.S.FirstTo)
+	}
+}
+
+func TestDecidingSetNeedsTwoClearLegs(t *testing.T) {
+	tr := NewTracker()
+	tr.S.FirstTo = 3
+	tr.S.Sets = [2]int{2, 2}
+	tr.known[key("sets", 0)], tr.known[key("sets", 1)] = true, true
+	cases := []struct {
+		legs [2]int
+		want bool
+	}{
+		{[2]int{2, 0}, true},  // 3-0 wins
+		{[2]int{2, 2}, false}, // 3-2 does not
+		{[2]int{3, 2}, true},  // 4-2 wins
+		{[2]int{4, 4}, false}, // 5-4 does not
+		{[2]int{5, 5}, true},  // sudden death at 5-5
+	}
+	for _, c := range cases {
+		tr.S.Legs = c.legs
+		if got := tr.legWinsSet(0); got != c.want {
+			t.Errorf("legs %v: %v, want %v", c.legs, got, c.want)
+		}
+	}
+	// Outside the deciding set the usual count applies.
+	tr.S.Sets = [2]int{1, 2}
+	tr.S.Legs = [2]int{2, 2}
+	if !tr.legWinsSet(0) {
+		t.Error("3-2 in a normal set should win it")
+	}
+}

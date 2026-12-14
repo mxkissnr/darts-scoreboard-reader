@@ -173,7 +173,10 @@ var startScores = map[int]bool{301: true, 501: true, 701: true, 1001: true}
 // (last dart a double), the "bogey numbers".
 var noCheckout = map[int]bool{159: true, 162: true, 163: true, 165: true, 166: true, 168: true, 169: true}
 
-var firstToRe = regexp.MustCompile(`(?i)first\s*to\s*(\d+)`)
+var (
+	firstToRe = regexp.MustCompile(`(?i)first\s*to\s*(\d+)`)
+	bestOfRe  = regexp.MustCompile(`(?i)best\s*of\s*(\d+)`)
+)
 
 // Update feeds one frame and returns the events it completed.
 func (t *Tracker) Update(r Reading) []Event {
@@ -182,6 +185,10 @@ func (t *Tracker) Update(r Reading) []Event {
 
 	if m := firstToRe.FindStringSubmatch(r.Header); m != nil && t.stable("firstto", m[1]) {
 		s.FirstTo, _ = strconv.Atoi(m[1])
+	} else if m := bestOfRe.FindStringSubmatch(r.Header); m != nil && t.stable("firstto", "b"+m[1]) {
+		// "Best of 11" is first to 6.
+		n, _ := strconv.Atoi(m[1])
+		s.FirstTo = n/2 + 1
 	}
 
 	for p := 0; p < 2; p++ {
@@ -234,7 +241,9 @@ func (t *Tracker) Update(r Reading) []Event {
 		setWon[p] = setsOK[p] && t.known[k] && sets[p] == s.Sets[p]+1
 		if setWon[p] {
 			t.lastSetWon = t.now()
-			if t.known[key("legs", p)] {
+			// The deciding set can run past the usual count (two clear
+			// legs), so it does not teach the set length.
+			if t.known[key("legs", p)] && !t.decidingSet() {
 				t.legsPerSet = s.Legs[p] + 1
 			}
 		}
