@@ -18,6 +18,8 @@ One device, **Darts Scoreboard**, with:
 | `sensor.darts_scoreboard_p1_100s` / `_140s` | Visits of 100-139 / 140-179 in this match |
 | `sensor.darts_scoreboard_match_180s` | 180s of both players in this match |
 | `sensor.darts_scoreboard_last_visit` | Latest visit seen (checkouts included); attribute `player` |
+| `binary_sensor.darts_scoreboard_wm_session` | On from ten minutes before a world championship session until all its matches have a result on Wikipedia (at most six hours) |
+| `sensor.darts_scoreboard_wm_bracket` | Time of the last update; attribute `rounds` holds the draw: seven lists of places (128, 64, 32, 16, 8, 4, 2), each with player `n`, seed and score `s` once known. Place 2k and 2k+1 of a round play each other; the winner moves to place k of the next round |
 | `sensor.darts_scoreboard_wm_schedule` | Start of the next world championship session; attribute `sessions` holds the last session that started and the next ones (up to eight), each with its matches: players, score in sets, winner, legs of each set |
 | `sensor.darts_scoreboard_last_thrower` / `next_thrower` | Player whose score changed last / the other one |
 | `sensor.darts_scoreboard_phase` | `off` (no watched app in front), `playing`, `break` (scoreboard gone for over a minute during a match), `finished` (match won) |

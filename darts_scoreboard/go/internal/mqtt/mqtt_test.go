@@ -29,7 +29,7 @@ func TestStatePayloadMatchesTemplates(t *testing.T) {
 			t.Errorf("%s missing", k)
 		}
 	}
-	if n := len(entities()); n != 2*11+8 { // per player + thrower x2, phase, match 180s, last visit, overlay, event
+	if n := len(entities()); n != 2*11+10 { // per player + thrower x2, phase, match 180s, last visit, overlay, event
 		t.Errorf("%d entities", n)
 	}
 }

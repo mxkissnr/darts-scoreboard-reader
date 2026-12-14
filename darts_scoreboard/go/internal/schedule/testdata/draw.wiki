@@ -1,0 +1,896 @@
+==Draw==
+The draw for the tournament was held on 30 November.<ref name="SkyDraw"/> Of the 128 qualifiers, the top 40 players on the [[PDC Order of Merit]] will qualify automatically, alongside the next 40 highest-ranked eligible players on the [[PDC Pro Tour]] Order of Merit and 48 international qualifiers.<ref name="Sky2027Format">{{cite web |last=Wolfe |first=Matthew |date=17 November 2026 |title=World Darts Championship: Schedule, format, previous winners and nine darters at Alexandra Palace |url=https://www.skysports.com/darts/news/13611967/world-darts-championship-schedule-format-previous-winners-and-nine-darters-at-alexandra-palace |website=Sky Sports |access-date=22 November 2026}}</ref> The top 32 players on the PDC Order of Merit will be seeded in standard [[Seeding (sport)|seeding]] positions in the first round. The next 32 highest-ranked qualifiers on the PDC Order of Merit will be randomly drawn into the seeded side of the draw. These 64 players will be matched against the remaining 64 qualifiers, who will also be drawn at random.<ref name="PDC2027Draw">{{cite web |title=PDC Rankings Rules |url=https://www.pdc.tv/rankings/pdc-rankings-rules |website=[[Professional Darts Corporation]] |access-date=22 November 2026}}</ref>
+
+Numbers to the left of a player's name indicate the 32 seeded players for the tournament. The 48 international qualifiers are indicated by 'Q'. The figures to the right of a player's name show their [[three-dart average]] in a match. Players in bold denote match winners.
+
+===Finals===
+{{8TeamBracket
+| RD1='''Quarter-finals'''<br>''(best of 9 sets)''<br>1 January
+| RD2='''Semi-finals'''<br>''(best of 11 sets)''<br>2 January
+| RD3='''Final'''<br>''(best of 13 sets)''<br>3 January
+| team-width  = 250
+| RD1-seed1  = 
+| RD1-team1  = {{PDCFlag||avg=}}
+| RD1-score1 = 
+| RD1-seed2  = 
+| RD1-team2  = {{PDCFlag||avg=}}
+| RD1-score2 = 
+| RD1-seed3  = 
+| RD1-team3  = {{PDCFlag||avg=}}
+| RD1-score3 = 
+| RD1-seed4  = 
+| RD1-team4  = {{PDCFlag||avg=}}
+| RD1-score4 = 
+| RD1-seed5  = 
+| RD1-team5  = {{PDCFlag||avg=}}
+| RD1-score5 = 
+| RD1-seed6  = 
+| RD1-team6  = {{PDCFlag||avg=}}
+| RD1-score6 = 
+| RD1-seed7  = 
+| RD1-team7  = {{PDCFlag||avg=}}
+| RD1-score7 = 
+| RD1-seed8  = 
+| RD1-team8  = {{PDCFlag||avg=}}
+| RD1-score8 = 
+
+| RD2-seed1  = 
+| RD2-team1  = {{PDCFlag||avg=}}
+| RD2-score1 = 
+| RD2-seed2  = 
+| RD2-team2  = {{PDCFlag||avg=}}
+| RD2-score2= 
+| RD2-seed3  = 
+| RD2-team3  = {{PDCFlag||avg=}}
+| RD2-score3 = 
+| RD2-seed4  = 
+| RD2-team4  = {{PDCFlag||avg=}}
+| RD2-score4 = 
+
+| RD3-seed1  = 
+| RD3-team1  = {{PDCFlag||avg=}}
+| RD3-score1 = 
+| RD3-seed2  = 
+| RD3-team2  = {{PDCFlag||avg=}}
+| RD3-score2 = 
+}}
+
+===First quarter===
+
+====Section 1====
+{{#invoke:bracket|16TeamBracket
+| RD1={{nowrap|1='''First round'''<br />''(best of 5 sets)''<br />11–19 December}}
+| RD2={{nowrap|1='''Second round'''<br />''(best of 5 sets)''<br />20–23 December}}
+| RD3={{nowrap|1='''Third round'''<br />''(best of 7 sets)''<br />27–29 December}}
+| RD4={{nowrap|1='''Fourth round'''<br />''(best of 7 sets)''<br />29–30 December}}
+| team-width = 240
+| boldwinner = high
+
+| RD1-seed01 = 1
+| RD1-team01 = {{PDCFlag|Luke Littler|avg=102.10}}
+| RD1-score01= 3
+| RD1-seed02 = &nbsp;
+| RD1-team02 = {{PDCFlag|Christian Kist|avg=91.75}}
+| RD1-score02= 0
+| RD1-seed03 = &nbsp;
+| RD1-team03 = {{PDCFlag|Maik Kuivenhoven|avg=83.49}}
+| RD1-score03= 2
+| RD1-seed04 = Q
+| RD1-team04 = {{PDCFlag|Adam Sevada|avg=87.51}}
+| RD1-score04= 3
+| RD1-seed05 = 32
+| RD1-team05 = {{PDCFlag|Joe Cullen|avg=96.96}}
+| RD1-score05= 3
+| RD1-seed06 = &nbsp;
+| RD1-team06 = {{PDCFlag|Tommy Morris|avg=91.54}}
+| RD1-score06= 1
+| RD1-seed07 = &nbsp;
+| RD1-team07 = {{PDCFlag|Scott Williams|avg=93.59}}
+| RD1-score07= 3
+| RD1-seed08 = Q
+| RD1-team08 = {{PDCFlag|Jeffrey de Zwaan|avg=85.27}}
+| RD1-score08= 0
+| RD1-seed09 = 16
+| RD1-team09 = {{PDCFlag|Chris Dobey|avg=96.58}}
+| RD1-score09= 2
+| RD1-seed10 = Q
+| RD1-team10 = {{PDCFlag|Cor Dekker|avg=91.98}}
+| RD1-score10= 3
+| RD1-seed11 = &nbsp;
+| RD1-team11 = {{PDCFlag|Ian White|avg=96.39}}
+| RD1-score11= 3
+| RD1-seed12 = Q
+| RD1-team12 = {{PDCFlag|Kam Weng Cheng|avg=85.97}}
+| RD1-score12= 0
+| RD1-seed13 = 17
+| RD1-team13 = {{PDCFlag|Kevin Doets|avg=}}
+| RD1-score13=
+| RD1-seed14 = Q
+| RD1-team14 = {{PDCFlag|txt=Dawid Herberg|flag=POL|avg=}}
+| RD1-score14=
+| RD1-seed15 = &nbsp;
+| RD1-team15 = {{PDCFlag|Connor Scutt|avg=100.10}}
+| RD1-score15= 3
+| RD1-seed16 = Q
+| RD1-team16 = {{PDCFlag|Carl Wilson|avg=80.76}}
+| RD1-score16= 1
+
+| RD2-seed01 = 1
+| RD2-team01 = {{PDCFlag|Luke Littler|avg=}}
+| RD2-score01=
+| RD2-seed02 = Q
+| RD2-team02 = {{PDCFlag|Adam Sevada|avg=}}
+| RD2-score02=
+| RD2-seed03 = 32
+| RD2-team03 = {{PDCFlag|Joe Cullen|avg=}}
+| RD2-score03=
+| RD2-seed04 = &nbsp;
+| RD2-team04 = {{PDCFlag|Scott Williams|avg=}}
+| RD2-score04=
+| RD2-seed05 = Q
+| RD2-team05 = {{PDCFlag|Cor Dekker|avg=}}
+| RD2-score05=
+| RD2-seed06 = &nbsp;
+| RD2-team06 = {{PDCFlag|Ian White|avg=}}
+| RD2-score06=
+| RD2-seed07 =
+| RD2-team07 = {{PDCFlag||avg=}}
+| RD2-score07=
+| RD2-seed08 = &nbsp;
+| RD2-team08 = {{PDCFlag|Connor Scutt|avg=}}
+| RD2-score08=
+
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag||avg=}}
+| RD3-score01=
+| RD3-seed02 =
+| RD3-team02 = {{PDCFlag|flag=ENG|avg=}}
+| RD3-score02=
+| RD3-seed03 =
+| RD3-team03 = {{PDCFlag||avg=}}
+| RD3-score03=
+| RD3-seed04 =
+| RD3-team04 = {{PDCFlag||avg=}}
+| RD3-score04=
+
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+====Section 2====
+{{#invoke:bracket|16TeamBracket
+| RD1={{nowrap|1='''First round'''<br />''(best of 5 sets)''<br />11–19 December}}
+| RD2={{nowrap|1='''Second round'''<br />''(best of 5 sets)''<br />20–23 December}}
+| RD3={{nowrap|1='''Third round'''<br />''(best of 7 sets)''<br />27–29 December}}
+| RD4={{nowrap|1='''Fourth round'''<br />''(best of 7 sets)''<br />29–30 December}}
+| team-width = 240
+| boldwinner = high
+
+| RD1-seed01 = 8
+| RD1-team01 = {{PDCFlag|James Wade|avg=83.34}}
+| RD1-score01= 0
+| RD1-seed02 = &nbsp;
+| RD1-team02 = {{PDCFlag|Beau Greaves|avg=94.81}}
+| RD1-score02= 3
+| RD1-seed03 = &nbsp;
+| RD1-team03 = {{PDCFlag|Gabriel Clemens|avg=89.86}}
+| RD1-score03= 3
+| RD1-seed04 = Q
+| RD1-team04 = {{PDCFlag|Mal Cuming|avg=92.18}}
+| RD1-score04= 2
+| RD1-seed05 = 25
+| RD1-team05 = {{PDCFlag|Cameron Menzies|avg=88.57}}
+| RD1-score05= 0
+| RD1-seed06 = Q
+| RD1-team06 = {{PDCFlag|Jack Drayton|avg=89.84}}
+| RD1-score06= 3
+| RD1-seed07 = &nbsp;
+| RD1-team07 = {{PDCFlag|Jeffrey de Graaf|avg=94.98}}
+| RD1-score07= 3
+| RD1-seed08 = Q
+| RD1-team08 = {{PDCFlag|David Fidler|avg=86.31}}
+| RD1-score08= 0
+| RD1-seed09 = 9
+| RD1-team09 = {{PDCFlag|Nathan Aspinall|avg=}}
+| RD1-score09=
+| RD1-seed10 = &nbsp;
+| RD1-team10 = {{PDCFlag|Jimmy van Schie|avg=}}
+| RD1-score10=
+| RD1-seed11 = &nbsp;
+| RD1-team11 = {{PDCFlag|Callan Rydz|avg=93.24}}
+| RD1-score11= 3
+| RD1-seed12 = Q
+| RD1-team12 = {{PDCFlag|Kaya Baysal|avg=92.91}}
+| RD1-score12= 0
+| RD1-seed13 = 24
+| RD1-team13 = {{PDCFlag|Rob Cross|avg=}}
+| RD1-score13=
+| RD1-seed14 = Q
+| RD1-team14 = {{PDCFlag|Derek Coulson|avg=}}
+| RD1-score14=
+| RD1-seed15 = &nbsp;
+| RD1-team15 = {{PDCFlag|Ricardo Pietreczko|avg=}}
+| RD1-score15=
+| RD1-seed16 = Q
+| RD1-team16 = {{PDCFlag|Daniel Klose|avg=}}
+| RD1-score16=
+
+| RD2-seed01 = &nbsp;
+| RD2-team01 = {{PDCFlag|Beau Greaves|avg=}}
+| RD2-score01=
+| RD2-seed02 = &nbsp;
+| RD2-team02 = {{PDCFlag|Gabriel Clemens|avg=}}
+| RD2-score02=
+| RD2-seed03 = Q
+| RD2-team03 = {{PDCFlag|Jack Drayton|avg=}}
+| RD2-score03=
+| RD2-seed04 = &nbsp;
+| RD2-team04 = {{PDCFlag|Jeffrey de Graaf|avg=}}
+| RD2-score04=
+| RD2-seed05 =
+| RD2-team05 = {{PDCFlag||avg=}}
+| RD2-score05=
+| RD2-seed06 = &nbsp;
+| RD2-team06 = {{PDCFlag|Callan Rydz|avg=}}
+| RD2-score06=
+| RD2-seed07 =
+| RD2-team07 = {{PDCFlag||avg=}}
+| RD2-score07=
+| RD2-seed08 =
+| RD2-team08 = {{PDCFlag|flag=GER|avg=}}
+| RD2-score08=
+
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag||avg=}}
+| RD3-score01=
+| RD3-seed02 =
+| RD3-team02 = {{PDCFlag||avg=}}
+| RD3-score02=
+| RD3-seed03 =
+| RD3-team03 = {{PDCFlag||avg=}}
+| RD3-score03=
+| RD3-seed04 =
+| RD3-team04 = {{PDCFlag||avg=}}
+| RD3-score04=
+
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+===Second quarter===
+
+====Section 3====
+{{#invoke:bracket|16TeamBracket
+| RD1={{nowrap|1='''First round'''<br />''(best of 5 sets)''<br />11–19 December}}
+| RD2={{nowrap|1='''Second round'''<br />''(best of 5 sets)''<br />20–23 December}}
+| RD3={{nowrap|1='''Third round'''<br />''(best of 7 sets)''<br />27–29 December}}
+| RD4={{nowrap|1='''Fourth round'''<br />''(best of 7 sets)''<br />29–30 December}}
+| team-width = 240
+| boldwinner = high
+
+| RD1-seed01 = 4
+| RD1-team01 = {{PDCFlag|Luke Humphries|avg=}}
+| RD1-score01=
+| RD1-seed02 = &nbsp;
+| RD1-team02 = {{PDCFlag|Owen Bates|avg=}}
+| RD1-score02=
+| RD1-seed03 = &nbsp;
+| RD1-team03 = {{PDCFlag|Bradley Brooks|avg=}}
+| RD1-score03=
+| RD1-seed04 = Q
+| RD1-team04 = {{PDCFlag|Paul Krohne|avg=}}
+| RD1-score04=
+| RD1-seed05 = 29
+| RD1-team05 = {{PDCFlag|William O’Connor|avg=}}
+| RD1-score05=
+| RD1-seed06 = Q
+| RD1-team06 = {{PDCFlag|Lihao Wen|avg=}}
+| RD1-score06=
+| RD1-seed07 = &nbsp;
+| RD1-team07 = {{PDCFlag|Ritchie Edhouse|avg=}}
+| RD1-score07=
+| RD1-seed08 = &nbsp;
+| RD1-team08 = {{PDCFlag|Darius Labanauskas|avg=}}
+| RD1-score08= 
+| RD1-seed09 = 13
+| RD1-team09 = {{PDCFlag|Josh Rock|avg=}}
+| RD1-score09=
+| RD1-seed10 = &nbsp;
+| RD1-team10 = {{PDCFlag|Adam Gawlas|avg=}}
+| RD1-score10=
+| RD1-seed11 = &nbsp;
+| RD1-team11 = {{PDCFlag|James Hurrell|avg=}}
+| RD1-score11=
+| RD1-seed12 = &nbsp;
+| RD1-team12 = {{PDCFlag|Charlie Manby|avg=}}
+| RD1-score12=
+| RD1-seed13 = 20
+| RD1-team13 = {{PDCFlag|Jermaine Wattimena|avg=}}
+| RD1-score13=
+| RD1-seed14 = Q
+| RD1-team14 = {{PDCFlag|Jesus Salate|avg=}}
+| RD1-score14=
+| RD1-seed15 = Q
+| RD1-team15 = {{PDCFlag|Ricky Evans|avg=}}
+| RD1-score15=
+| RD1-seed16 = &nbsp;
+| RD1-team16 = {{PDCFlag|Darryl Pilgrim|avg=}}
+| RD1-score16=
+
+| RD2-seed01 =
+| RD2-team01 = {{PDCFlag|flag=ENG|avg=}}
+| RD2-score01=
+| RD2-seed02 =
+| RD2-team02 = {{PDCFlag||avg=}}
+| RD2-score02=
+| RD2-seed03 =
+| RD2-team03 = {{PDCFlag||avg=}}
+| RD2-score03=
+| RD2-seed04 =
+| RD2-team04 = {{PDCFlag||avg=}}
+| RD2-score04=
+| RD2-seed05 =
+| RD2-team05 = {{PDCFlag||avg=}}
+| RD2-score05=
+| RD2-seed06 =
+| RD2-team06 = {{PDCFlag|flag=ENG|avg=}}
+| RD2-score06=
+| RD2-seed07 =
+| RD2-team07 = {{PDCFlag||avg=}}
+| RD2-score07=
+| RD2-seed08 =
+| RD2-team08 = {{PDCFlag|flag=ENG|avg=}}
+| RD2-score08=
+
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag||avg=}}
+| RD3-score01=
+| RD3-seed02 =
+| RD3-team02 = {{PDCFlag||avg=}}
+| RD3-score02=
+| RD3-seed03 =
+| RD3-team03 = {{PDCFlag||avg=}}
+| RD3-score03=
+| RD3-seed04 =
+| RD3-team04 = {{PDCFlag||avg=}}
+| RD3-score04=
+
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+====Section 4====
+{{#invoke:bracket|16TeamBracket
+| RD1={{nowrap|1='''First round'''<br />''(best of 5 sets)''<br />11–19 December}}
+| RD2={{nowrap|1='''Second round'''<br />''(best of 5 sets)''<br />20–23 December}}
+| RD3={{nowrap|1='''Third round'''<br />''(best of 7 sets)''<br />27–29 December}}
+| RD4={{nowrap|1='''Fourth round'''<br />''(best of 7 sets)''<br />29–30 December}}
+| team-width = 240
+| boldwinner = high
+
+| RD1-seed01 = 5
+| RD1-team01 = {{PDCFlag|Jonny Clayton|avg=}}
+| RD1-score01=
+| RD1-seed02 = &nbsp;
+| RD1-team02 = {{PDCFlag|Joe Hunt|avg=}}
+| RD1-score02=
+| RD1-seed03 = &nbsp;
+| RD1-team03 = {{PDCFlag|Cristo Reyes|avg=}}
+| RD1-score03=
+| RD1-seed04 = Q
+| RD1-team04 = {{PDCFlag|[[Archie Self]]|avg=}}
+| RD1-score04=
+| RD1-seed05 = 28
+| RD1-team05 = {{PDCFlag|Andrew Gilding|avg=96.58}}
+| RD1-score05= 3
+| RD1-seed06 = Q
+| RD1-team06 = {{PDCFlag|Lok Yin Lee|avg=84.91}}
+| RD1-score06= 0
+| RD1-seed07 = &nbsp;
+| RD1-team07 = {{PDCFlag|Kim Huybrechts|avg=}}
+| RD1-score07=
+| RD1-seed08 = Q
+| RD1-team08 = {{PDCFlag|Haruki Muramatsu|avg=}}
+| RD1-score08=
+| RD1-seed09 = 12
+| RD1-team09 = {{PDCFlag|Martin Schindler|avg=}}
+| RD1-score09=
+| RD1-seed10 = &nbsp;
+| RD1-team10 = {{PDCFlag|Mario Vandenbogaerde|avg=}}
+| RD1-score10=
+| RD1-seed11 = &nbsp;
+| RD1-team11 = {{PDCFlag|Karel Sedlacek|avg=}}
+| RD1-score11=
+| RD1-seed12 = Q
+| RD1-team12 = {{PDCFlag|David Munyua|avg=}}
+| RD1-score12=
+| RD1-seed13 = 21
+| RD1-team13 = {{PDCFlag|Krzysztof Ratajski|avg=}}
+| RD1-score13=
+| RD1-seed14 = &nbsp;
+| RD1-team14 = {{PDCFlag|Jim Long|avg=}}
+| RD1-score14=
+| RD1-seed15 = &nbsp;
+| RD1-team15 = {{PDCFlag|Sebastian Bialecki|avg=}}
+| RD1-score15=
+| RD1-seed16 = Q
+| RD1-team16 = {{PDCFlag|Christian Perez|avg=}}
+| RD1-score16=
+
+| RD2-seed01 =
+| RD2-team01 = {{PDCFlag||avg=}}
+| RD2-score01=
+| RD2-seed02 =
+| RD2-team02 = {{PDCFlag||avg=}}
+| RD2-score02=
+| RD2-seed03 = 28
+| RD2-team03 = {{PDCFlag|Andrew Gilding|avg=}}
+| RD2-score03=
+| RD2-seed04 =
+| RD2-team04 = {{PDCFlag||avg=}}
+| RD2-score04=
+| RD2-seed05 =
+| RD2-team05 = {{PDCFlag||avg=}}
+| RD2-score05=
+| RD2-seed06 =
+| RD2-team06 = {{PDCFlag||avg=}}
+| RD2-score06=
+| RD2-seed07 =
+| RD2-team07 = {{PDCFlag||avg=}}
+| RD2-score07=
+| RD2-seed08 =
+| RD2-team08 = {{PDCFlag||avg=}}
+| RD2-score08=
+
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag||avg=}}
+| RD3-score01=
+| RD3-seed02 =
+| RD3-team02 = {{PDCFlag||avg=}}
+| RD3-score02=
+| RD3-seed03 =
+| RD3-team03 = {{PDCFlag||avg=}}
+| RD3-score03=
+| RD3-seed04 =
+| RD3-team04 = {{PDCFlag||avg=}}
+| RD3-score04=
+
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+===Third quarter===
+
+====Section 5====
+{{#invoke:bracket|16TeamBracket
+| RD1={{nowrap|1='''First round'''<br />''(best of 5 sets)''<br />11–19 December}}
+| RD2={{nowrap|1='''Second round'''<br />''(best of 5 sets)''<br />20–23 December}}
+| RD3={{nowrap|1='''Third round'''<br />''(best of 7 sets)''<br />27–29 December}}
+| RD4={{nowrap|1='''Fourth round'''<br />''(best of 7 sets)''<br />29–30 December}}
+| team-width = 240
+| boldwinner = high
+
+| RD1-seed01 = 2
+| RD1-team01 = {{PDCFlag|Gian van Veen|avg=100.95}}
+| RD1-score01= 3
+| RD1-seed02 = Q
+| RD1-team02 = {{PDCFlag|Fred Krueger|avg=78.02}}
+| RD1-score02= 0
+| RD1-seed03 = &nbsp;
+| RD1-team03 = {{PDCFlag|Peter Wright|avg=}}
+| RD1-score03=
+| RD1-seed04 = &nbsp;
+| RD1-team04 = {{PDCFlag|Henry Coates|avg=}}
+| RD1-score04=
+| RD1-seed05 = 31
+| RD1-team05 = {{PDCFlag|Daryl Gurney|avg=}}
+| RD1-score05=
+| RD1-seed06 = Q
+| RD1-team06 = {{PDCFlag|Andras Borbely|avg=}}
+| RD1-score06=
+| RD1-seed07 = &nbsp;
+| RD1-team07 = {{PDCFlag|Mensur Suljovic|avg=}}
+| RD1-score07=
+| RD1-seed08 = Q
+| RD1-team08 = {{PDCFlag|Stef Kosters|avg=}}
+| RD1-score08=
+| RD1-seed09 = 15
+| RD1-team09 = {{PDCFlag|Danny Noppert|avg=}}
+| RD1-score09=
+| RD1-seed10 = Q
+| RD1-team10 = {{PDCFlag|Brayden Hall|avg=}}
+| RD1-score10=
+| RD1-seed11 = &nbsp;
+| RD1-team11 = {{PDCFlag|Justin Hood|avg=}}
+| RD1-score11=
+| RD1-seed12 = Q
+| RD1-team12 = {{PDCFlag|Daniel Larsson|avg=}}
+| RD1-score12=
+| RD1-seed13 = 18
+| RD1-team13 = {{PDCFlag|Gary Anderson|avg=93.94}}
+| RD1-score13= 3
+| RD1-seed14 = &nbsp;
+| RD1-team14 = {{PDCFlag|Jurjen van der Velde|avg=77.89}}
+| RD1-score14= 0
+| RD1-seed15 = &nbsp;
+| RD1-team15 = {{PDCFlag|Michael Smith|avg=}}
+| RD1-score15=
+| RD1-seed16 = Q
+| RD1-team16 = {{PDCFlag|Brody Klinge|avg=}}
+| RD1-score16=
+
+| RD2-seed01 = 2
+| RD2-team01 = {{PDCFlag|Gian van Veen|avg=}}
+| RD2-score01=
+| RD2-seed02 =
+| RD2-team02 = {{PDCFlag||avg=}}
+| RD2-score02=
+| RD2-seed03 =
+| RD2-team03 = {{PDCFlag||avg=}}
+| RD2-score03=
+| RD2-seed04 =
+| RD2-team04 = {{PDCFlag||avg=}}
+| RD2-score04=
+| RD2-seed05 =
+| RD2-team05 = {{PDCFlag||avg=}}
+| RD2-score05=
+| RD2-seed06 =
+| RD2-team06 = {{PDCFlag||avg=}}
+| RD2-score06=
+| RD2-seed07 = 18
+| RD2-team07 = {{PDCFlag|Gary Anderson|avg=}}
+| RD2-score07=
+| RD2-seed08 =
+| RD2-team08 = {{PDCFlag||avg=}}
+| RD2-score08=
+
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag||avg=}}
+| RD3-score01=
+| RD3-seed02 =
+| RD3-team02 = {{PDCFlag||avg=}}
+| RD3-score02=
+| RD3-seed03 =
+| RD3-team03 = {{PDCFlag||avg=}}
+| RD3-score03=
+| RD3-seed04 =
+| RD3-team04 = {{PDCFlag||avg=}}
+| RD3-score04=
+
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+====Section 6====
+{{#invoke:bracket|16TeamBracket
+| RD1={{nowrap|1='''First round'''<br />''(best of 5 sets)''<br />11–19 December}}
+| RD2={{nowrap|1='''Second round'''<br />''(best of 5 sets)''<br />20–23 December}}
+| RD3={{nowrap|1='''Third round'''<br />''(best of 7 sets)''<br />27–29 December}}
+| RD4={{nowrap|1='''Fourth round'''<br />''(best of 7 sets)''<br />29–30 December}}
+| team-width = 240
+| boldwinner = high
+
+| RD1-seed01 = 7
+| RD1-team01 = {{PDCFlag|Ross Smith|avg=}}
+| RD1-score01=
+| RD1-seed02 = Q
+| RD1-team02 = {{PDCFlag|Rusty-Jake Rodriguez|avg=}}
+| RD1-score02=
+| RD1-seed03 = &nbsp;
+| RD1-team03 = {{PDCFlag|Rob Owen|avg=}}
+| RD1-score03=
+| RD1-seed04 = Q
+| RD1-team04 = {{PDCFlag|David Cameron|avg=}}
+| RD1-score04=
+| RD1-seed05 = 26
+| RD1-team05 = {{PDCFlag|Niels Zonneveld|avg=97.73}}
+| RD1-score05= 3
+| RD1-seed06 = Q
+| RD1-team06 = {{PDCFlag|Gary Mawson|avg=86.42}}
+| RD1-score06= 0
+| RD1-seed07 = &nbsp;
+| RD1-team07 = {{PDCFlag|Madars Razma|avg=85.23}}
+| RD1-score07= 1
+| RD1-seed08 = Q
+| RD1-team08 = {{PDCFlag|Paolo Nebrida|avg=87.22}}
+| RD1-score08= 3
+| RD1-seed09 = 10
+| RD1-team09 = {{PDCFlag|Stephen Bunting|avg=}}
+| RD1-score09=
+| RD1-seed10 = Q
+| RD1-team10 = {{PDCFlag|Motomu Sakai|avg=}}
+| RD1-score10=
+| RD1-seed11 = &nbsp;
+| RD1-team11 = {{PDCFlag|Lukas Wenig|avg=82.42}}
+| RD1-score11= 3
+| RD1-seed12 = Q
+| RD1-team12 = {{PDCFlag|Vicky Pruim|avg=75.31}}
+| RD1-score12= 0
+| RD1-seed13 = 23
+| RD1-team13 = {{PDCFlag|Dirk van Duijvenbode|avg=}}
+| RD1-score13=
+| RD1-seed14 = Q
+| RD1-team14 = {{PDCFlag|Rudie van Staden|avg=}}
+| RD1-score14=
+| RD1-seed15 = &nbsp;
+| RD1-team15 = {{PDCFlag|Raymond van Barneveld|avg=}}
+| RD1-score15=
+| RD1-seed16 = Q
+| RD1-team16 = {{PDCFlag|Gemma Hayter|avg=}}
+| RD1-score16=
+
+| RD2-seed01 =
+| RD2-team01 = {{PDCFlag||avg=}}
+| RD2-score01=
+| RD2-seed02 =
+| RD2-team02 = {{PDCFlag||avg=}}
+| RD2-score02=
+| RD2-seed03 = 26
+| RD2-team03 = {{PDCFlag|Niels Zonneveld|avg=}}
+| RD2-score03=
+| RD2-seed04 = Q
+| RD2-team04 = {{PDCFlag|Paolo Nebrida|avg=}}
+| RD2-score04=
+| RD2-seed05 =
+| RD2-team05 = {{PDCFlag||avg=}}
+| RD2-score05=
+| RD2-seed06 = &nbsp;
+| RD2-team06 = {{PDCFlag|Lukas Wenig|avg=}}
+| RD2-score06=
+| RD2-seed07 =
+| RD2-team07 = {{PDCFlag||avg=}}
+| RD2-score07=
+| RD2-seed08 =
+| RD2-team08 = {{PDCFlag||avg=}}
+| RD2-score08=
+
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag||avg=}}
+| RD3-score01=
+| RD3-seed02 =
+| RD3-team02 = {{PDCFlag||avg=}}
+| RD3-score02=
+| RD3-seed03 =
+| RD3-team03 = {{PDCFlag||avg=}}
+| RD3-score03=
+| RD3-seed04 =
+| RD3-team04 = {{PDCFlag||avg=}}
+| RD3-score04=
+
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+===Fourth quarter===
+
+====Section 7====
+{{#invoke:bracket|16TeamBracket
+| RD1={{nowrap|1='''First round'''<br />''(best of 5 sets)''<br />11–19 December}}
+| RD2={{nowrap|1='''Second round'''<br />''(best of 5 sets)''<br />20–23 December}}
+| RD3={{nowrap|1='''Third round'''<br />''(best of 7 sets)''<br />27–29 December}}
+| RD4={{nowrap|1='''Fourth round'''<br />''(best of 7 sets)''<br />29–30 December}}
+| team-width = 240
+| boldwinner = high
+
+| RD1-seed01 = 3
+| RD1-team01 = {{PDCFlag|Gerwyn Price|avg=}}
+| RD1-score01=
+| RD1-seed02 = Q
+| RD1-team02 = {{PDCFlag|Raymond Smith|avg=}}
+| RD1-score02=
+| RD1-seed03 = &nbsp;
+| RD1-team03 = {{PDCFlag|Alan Soutar|avg=}}
+| RD1-score03=
+| RD1-seed04 = &nbsp;
+| RD1-team04 = {{PDCFlag|Alexander Merkx|avg=}}
+| RD1-score04=
+| RD1-seed05 = 30
+| RD1-team05 = {{PDCFlag|Niko Springer|avg=}}
+| RD1-score05=
+| RD1-seed06 = &nbsp;
+| RD1-team06 = {{PDCFlag|Tom Bissell|avg=}}
+| RD1-score06=
+| RD1-seed07 = &nbsp;
+|RD1-team07 = {{flagicon|IRL}} [[Brendan Dolan]]| RD1-score07=
+| RD1-seed08 = Q
+| RD1-team08 = {{PDCFlag|Ryuta Arihara|avg=}}
+| RD1-score08=
+| RD1-seed09 = 14
+| RD1-team09 = {{PDCFlag|Ryan Searle|avg=}}
+| RD1-score09=
+| RD1-seed10 = &nbsp;
+| RD1-team10 = {{PDCFlag|Tom Sykes|avg=}}
+| RD1-score10=
+| RD1-seed11 = &nbsp;
+| RD1-team11 = {{PDCFlag|Mickey Mansell|flag=IRL|avg=}}
+| RD1-score11=
+| RD1-seed12 = Q
+| RD1-team12 = {{PDCFlag|Cam Crabtree|avg=}}
+| RD1-score12=
+| RD1-seed13 = 19
+| RD1-team13 = {{PDCFlag|Luke Woodhouse|avg=}}
+| RD1-score13=
+| RD1-seed14 = Q
+| RD1-team14 = {{PDCFlag|Ben Robb|avg=}}
+| RD1-score14=
+| RD1-seed15 = &nbsp;
+| RD1-team15 = {{PDCFlag|Richard Veenstra|avg=}}
+| RD1-score15=
+| RD1-seed16 = Q
+| RD1-team16 = {{PDCFlag|Man Lok Leung|avg=}}
+| RD1-score16=
+
+| RD2-seed01 =
+| RD2-team01 = {{PDCFlag||avg=}}
+| RD2-score01=
+| RD2-seed02 =
+| RD2-team02 = {{PDCFlag||avg=}}
+| RD2-score02=
+| RD2-seed03 =
+| RD2-team03 = {{PDCFlag||avg=}}
+| RD2-score03=
+| RD2-seed04 =
+| RD2-team04 = {{PDCFlag||avg=}}
+| RD2-score04=
+| RD2-seed05 =
+| RD2-team05 = {{PDCFlag|flag=ENG|avg=}}
+| RD2-score05=
+| RD2-seed06 =
+| RD2-team06 = {{PDCFlag||avg=}}
+| RD2-score06=
+| RD2-seed07 =
+| RD2-team07 = {{PDCFlag||avg=}}
+| RD2-score07=
+| RD2-seed08 =
+| RD2-team08 = {{PDCFlag||avg=}}
+| RD2-score08=
+
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag||avg=}}
+| RD3-score01=
+| RD3-seed02 =
+| RD3-team02 = {{PDCFlag||avg=}}
+| RD3-score02=
+| RD3-seed03 =
+| RD3-team03 = {{PDCFlag||avg=}}
+| RD3-score03=
+| RD3-seed04 =
+| RD3-team04 = {{PDCFlag||avg=}}
+| RD3-score04=
+
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+====Section 8====
+{{#invoke:bracket|16TeamBracket
+| RD1={{nowrap|1='''First round'''<br />''(best of 5 sets)''<br />11–19 December}}
+| RD2={{nowrap|1='''Second round'''<br />''(best of 5 sets)''<br />20–23 December}}
+| RD3={{nowrap|1='''Third round'''<br />''(best of 7 sets)''<br />27–29 December}}
+| RD4={{nowrap|1='''Fourth round'''<br />''(best of 7 sets)''<br />29–30 December}}
+| team-width = 240
+| boldwinner = high
+
+| RD1-seed01 = 6
+| RD1-team01 = {{PDCFlag|Michael van Gerwen|avg=}}
+| RD1-score01=
+| RD1-seed02 = Q
+| RD1-team02 = {{PDCFlag|Jose Marques|avg=}}
+| RD1-score02=
+| RD1-seed03 = &nbsp;
+| RD1-team03 = {{PDCFlag|Keane Barry|avg=}}
+| RD1-score03=
+| RD1-seed04 = Q
+| RD1-team04 = {{PDCFlag|Fallon Sherrock|avg=}}
+| RD1-score04=
+| RD1-seed05 = 27
+| RD1-team05 = {{PDCFlag|Ryan Joyce|avg=}}
+| RD1-score05=
+| RD1-seed06 = Q
+| RD1-team06 = {{PDCFlag|Leon Weber|avg=}}
+| RD1-score06=
+| RD1-seed07 = &nbsp;
+| RD1-team07 = {{PDCFlag|Mike De Decker|avg=}}
+| RD1-score07=
+| RD1-seed08 = Q
+| RD1-team08 = {{PDCFlag|Nitin Kumar|avg=}}
+| RD1-score08=
+| RD1-seed09 = 11
+| RD1-team09 = {{PDCFlag|Wessel Nijman|avg=95.55}}
+| RD1-score09= 3
+| RD1-seed10 = Q
+| RD1-team10 = {{PDCFlag|Jamai van den Herik|avg=93.05}}
+| RD1-score10= 2
+| RD1-seed11 = &nbsp;
+| RD1-team11 = {{PDCFlag|Max Hopp|avg=97.73}}
+| RD1-score11= 3
+| RD1-seed12 = Q
+| RD1-team12 = {{PDCFlag|Greg Ritchie|avg=93.94}}
+| RD1-score12= 2
+| RD1-seed13 = 22
+| RD1-team13 = {{PDCFlag|Damon Heta|avg=}}
+| RD1-score13=
+| RD1-seed14 = Q
+| RD1-team14 = {{PDCFlag|Anton Ostlund|avg=}}
+| RD1-score14=
+| RD1-seed15 = &nbsp;
+| RD1-team15 = {{PDCFlag|Dave Chisnall|avg=}}
+| RD1-score15=
+| RD1-seed16 = Q
+| RD1-team16 = {{PDCFlag|Lisa Ashton|avg=}}
+| RD1-score16=
+
+| RD2-seed01 =
+| RD2-team01 = {{PDCFlag||avg=}}
+| RD2-score01=
+| RD2-seed02 =
+| RD2-team02 = {{PDCFlag||avg=}}
+| RD2-score02=
+| RD2-seed03 =
+| RD2-team03 = {{PDCFlag||avg=}}
+| RD2-score03=
+| RD2-seed04 =
+| RD2-team04 = {{PDCFlag||avg=}}
+| RD2-score04=
+| RD2-seed05 = 11
+| RD2-team05 = {{PDCFlag|Wessel Nijman|avg=}}
+| RD2-score05=
+| RD2-seed06 = &nbsp;
+| RD2-team06 = {{PDCFlag|Max Hopp|avg=}}
+| RD2-score06=
+| RD2-seed07 =
+| RD2-team07 = {{PDCFlag||avg=}}
+| RD2-score07=
+| RD2-seed08 =
+| RD2-team08 = {{PDCFlag|flag=ENG|avg=}}
+| RD2-score08=
+
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag||avg=}}
+| RD3-score01=
+| RD3-seed02 =
+| RD3-team02 = {{PDCFlag||avg=}}
+| RD3-score02=
+| RD3-seed03 =
+| RD3-team03 = {{PDCFlag||avg=}}
+| RD3-score03=
+| RD3-seed04 =
+| RD3-team04 = {{PDCFlag||avg=}}
+| RD3-score04=
+
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+

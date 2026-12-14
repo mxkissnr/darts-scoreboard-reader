@@ -66,47 +66,69 @@ func main() {
 	run(ctx, &capture.ADB{Addr: addr}, pub, opts)
 }
 
-// worldChampionship publishes the schedule and results of the world
+// worldChampionship publishes the schedule, results and draw of the world
 // championship every five minutes while it runs.
 func worldChampionship(ctx context.Context, pub *mqtt.Publisher) {
 	client := &http.Client{Timeout: 20 * time.Second}
 	ua := "darts-scoreboard-reader/" + version + " (https://github.com/mxkissnr/darts-scoreboard-reader)"
 	for {
 		wait := 5 * time.Minute
-		now := time.Now()
-		out := struct {
-			Next     string             `json:"next"`
-			Updated  time.Time          `json:"updated"`
-			Source   string             `json:"source"`
-			Sessions []schedule.Session `json:"sessions"`
-		}{Updated: now.UTC(), Sessions: []schedule.Session{}}
-		if title := schedule.Title(now); title == "" {
-			wait = time.Hour
-		} else if page, err := schedule.Fetch(ctx, client, ua, title); err != nil {
+		if err := publishWorldChampionship(ctx, pub, client, ua, time.Now()); err != nil {
 			slog.Warn("world championship schedule", "err", err)
-			goto sleep
-		} else {
-			all := schedule.Parse(page)
-			out.Source = "https://en.wikipedia.org/wiki/" + title
-			out.Sessions = schedule.Window(all, now, 8)
-			for _, s := range all {
-				if s.Start.After(now) {
-					out.Next = s.Start.Format(time.RFC3339)
-					break
-				}
-			}
-			slog.Debug("world championship schedule", "sessions", len(all))
+		} else if schedule.Title(time.Now()) == "" {
+			wait = time.Hour
 		}
-		if b, err := json.Marshal(out); err == nil {
-			pub.Schedule(b)
-		}
-	sleep:
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
 	}
+}
+
+// sessionLead is how long before a session it counts as live, so the
+// darts mode is on for the walk-ons.
+const sessionLead = 10 * time.Minute
+
+func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *http.Client, ua string, now time.Time) error {
+	sched := struct {
+		Next        string             `json:"next"`
+		SessionLive bool               `json:"session_live"`
+		Updated     time.Time          `json:"updated"`
+		Source      string             `json:"source"`
+		Sessions    []schedule.Session `json:"sessions"`
+	}{Updated: now.UTC(), Sessions: []schedule.Session{}}
+	draw := struct {
+		Updated time.Time         `json:"updated"`
+		Rounds  [][]schedule.Slot `json:"rounds"`
+	}{Updated: now.UTC(), Rounds: [][]schedule.Slot{}}
+	if title := schedule.Title(now); title != "" {
+		page, err := schedule.Fetch(ctx, client, ua, title)
+		if err != nil {
+			return err
+		}
+		all := schedule.Parse(page)
+		sched.Source = "https://en.wikipedia.org/wiki/" + title
+		sched.Sessions = schedule.Window(all, now, 8)
+		sched.SessionLive = schedule.Live(all, now, sessionLead)
+		for _, s := range all {
+			if s.Start.After(now) {
+				sched.Next = s.Start.Format(time.RFC3339)
+				break
+			}
+		}
+		if r := schedule.ParseBracket(page); r != nil {
+			draw.Rounds = r
+		}
+		slog.Debug("world championship", "sessions", len(all), "draw", len(draw.Rounds))
+	}
+	if b, err := json.Marshal(sched); err == nil {
+		pub.Schedule(b)
+	}
+	if b, err := json.Marshal(draw); err == nil {
+		pub.Bracket(b)
+	}
+	return nil
 }
 
 func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts supervisor.Options) {

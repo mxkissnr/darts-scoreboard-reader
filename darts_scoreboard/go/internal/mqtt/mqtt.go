@@ -24,7 +24,9 @@ const (
 	TopicEvent  = Base + "/event"
 	// TopicSchedule carries the world championship schedule.
 	TopicSchedule = Base + "/schedule"
-	discoveryPfx  = "homeassistant"
+	// TopicBracket carries the world championship draw.
+	TopicBracket = Base + "/bracket"
+	discoveryPfx = "homeassistant"
 )
 
 // Publisher holds the broker connection.
@@ -119,6 +121,15 @@ func entities() []entity {
 			"json_attributes_topic":    TopicSchedule,
 			"json_attributes_template": "{{ {'sessions': value_json.sessions, 'updated': value_json.updated, 'source': value_json.source} | tojson }}",
 		}},
+		entity{"binary_sensor", "wm_session", "World Championship session live", "{{ 'ON' if value_json.session_live else 'OFF' }}", "mdi:calendar-clock", map[string]any{
+			"state_topic": TopicSchedule,
+		}},
+		entity{"sensor", "wm_bracket", "World Championship draw", "{{ value_json.updated }}", "mdi:tournament", map[string]any{
+			"state_topic":              TopicBracket,
+			"device_class":             "timestamp",
+			"json_attributes_topic":    TopicBracket,
+			"json_attributes_template": "{{ {'rounds': value_json.rounds} | tojson }}",
+		}},
 		entity{"binary_sensor", "overlay", "Scoreboard visible", "{{ 'ON' if value_json.overlay else 'OFF' }}", "mdi:scoreboard", nil},
 		entity{"event", "event", "Darts event", "", "mdi:bullseye", map[string]any{
 			"state_topic": TopicEvent,
@@ -210,6 +221,11 @@ func (p *Publisher) State(payload []byte) {
 // Schedule publishes the world championship schedule (retained).
 func (p *Publisher) Schedule(payload []byte) {
 	p.c.Publish(TopicSchedule, 0, true, payload)
+}
+
+// Bracket publishes the world championship draw (retained).
+func (p *Publisher) Bracket(payload []byte) {
+	p.c.Publish(TopicBracket, 0, true, payload)
 }
 
 // Event publishes one event (not retained: an event happens once).

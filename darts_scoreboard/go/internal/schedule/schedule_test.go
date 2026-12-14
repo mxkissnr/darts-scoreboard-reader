@@ -55,3 +55,54 @@ func TestTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestParseBracket(t *testing.T) {
+	b, err := os.ReadFile("testdata/draw.wiki")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := ParseBracket(string(b) + "\n== Tournament statistics ==\n")
+	if len(r) != 7 {
+		t.Fatalf("%d rounds", len(r))
+	}
+	for i, n := range []int{128, 64, 32, 16, 8, 4, 2} {
+		if len(r[i]) != n {
+			t.Errorf("round %d: %d places", i, len(r[i]))
+		}
+	}
+	first := r[0][0]
+	if first.Name != "Luke Littler" || first.Seed != "1" || first.Score == nil || *first.Score != 3 {
+		t.Errorf("first place: %+v", first)
+	}
+	if r[0][13].Name != "Dawid Herberg" || r[0][13].Score != nil {
+		t.Errorf("txt= name: %+v", r[0][13])
+	}
+	if r[1][0].Name != "Luke Littler" {
+		t.Errorf("second round: %+v", r[1][0])
+	}
+	if r[6][0].Name != "" {
+		t.Errorf("final: %+v", r[6][0])
+	}
+	named := 0
+	for _, s := range r[0] {
+		if s.Name != "" {
+			named++
+		}
+	}
+	if named != 128 {
+		t.Errorf("%d named first-round places", named)
+	}
+}
+
+func TestLive(t *testing.T) {
+	one, open := 1, Match{}
+	s := []Session{{Start: time.Date(2026, 12, 14, 19, 0, 0, 0, time.UTC), Matches: []Match{{Winner: one}, open}}}
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 14, h, m, 0, 0, time.UTC) }
+	if Live(s, at(18, 40), 10*time.Minute) || !Live(s, at(18, 55), 10*time.Minute) || !Live(s, at(22, 0), 10*time.Minute) {
+		t.Error("live window")
+	}
+	s[0].Matches[1].Winner = 2
+	if Live(s, at(22, 0), 10*time.Minute) {
+		t.Error("all matches decided, still live")
+	}
+}
