@@ -248,7 +248,7 @@ func (t *Tracker) winnerShown(r Reading) []Event {
 	}
 	var ev []Event
 	for i := 0; i < 2 && s.Phase != PhaseFinished; i++ {
-		ev = append(ev, t.Update(f)...)
+		ev = append(ev, t.update(f)...)
 	}
 	if ev == nil {
 		ev = []Event{}

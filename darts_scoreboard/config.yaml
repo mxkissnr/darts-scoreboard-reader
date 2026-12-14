@@ -1,5 +1,5 @@
 name: "Darts Scoreboard"
-version: "0.7.3"
+version: "0.7.4"
 slug: "darts_scoreboard"
 # Work in progress: Home Assistant shows an "experimental" badge.
 stage: experimental

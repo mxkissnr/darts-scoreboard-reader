@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.7.4
+
+- **A look back at earlier matches no longer sets off effects: a match first seen part-way through sends no game events for its first 30 seconds.**
+
 ## 0.7.3
 
 - **Updates install in seconds: each release now ships ready-built images for amd64 and aarch64, so Home Assistant no longer builds the app on the device.**

@@ -1,7 +1,9 @@
 package game
 
 import (
+	"os"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -821,5 +823,45 @@ func TestNoAdvertWithoutLogo(t *testing.T) {
 	gone := Reading{Logo: &off}
 	if ev := feed(tr, gone, gone, gone); len(ev) != 0 || tr.S.Phase != PhasePlaying {
 		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+}
+
+func TestMain(m *testing.M) {
+	// Most tests start part-way through a match; TestRecapIsMuted sets the
+	// real window.
+	recapWindow = 0
+	os.Exit(m.Run())
+}
+
+func TestRecapIsMuted(t *testing.T) {
+	recapWindow = 30 * time.Second
+	defer func() { recapWindow = 0 }()
+	now := time.Date(2026, 12, 14, 19, 0, 0, 0, time.UTC)
+	tr := NewTracker()
+	tr.now = func() time.Time { return now }
+	// Live match from the start: nothing muted.
+	if ev := feed(tr, frame(501, 501, 0, 0, 0, 0), frame(321, 501, 0, 0, 0, 0)); !slices.Contains(types(ev), Ev180) {
+		t.Fatalf("live match muted: %v", types(ev))
+	}
+	// A look back at another match, already in its last leg: only the start.
+	r := func(s1, s2, l1, l2, set1 int) Reading {
+		r := frame(s1, s2, l1, l2, set1, 0)
+		r.Names = [2]string{"Clemens", "Cuming"}
+		return r
+	}
+	ev := feedAll(tr, r(84, 64, 2, 1, 2))
+	now = now.Add(5 * time.Second)
+	// The winning checkout: set and match won, all muted.
+	ev = append(ev, feedAll(tr, r(501, 501, 0, 0, 3))...)
+	if got := types(ev); !slices.Equal(got, []string{EvStarted}) {
+		t.Fatalf("recap gave %v", got)
+	}
+	// Watched for longer: a real match joined late counts again.
+	tr = NewTracker()
+	tr.now = func() time.Time { return now }
+	feedAll(tr, r(84, 64, 2, 1, 1))
+	now = now.Add(30 * time.Second)
+	if ev := feedAll(tr, r(84, 4, 2, 1, 1)); !slices.Contains(types(ev), EvVisit) {
+		t.Fatalf("late-joined match still muted: %v", types(ev))
 	}
 }

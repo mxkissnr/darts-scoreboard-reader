@@ -187,7 +187,22 @@ type Tracker struct {
 	// row without and with it.
 	logoSeen           bool
 	logoGone, logoBack int
+	// recapSince is when a new pair of players appeared; until the match
+	// shows a fresh start or recapWindow has passed, its game events are
+	// muted (see muteRecap).
+	recapSince time.Time
 }
+
+// recapWindow is how long a match first seen part-way through stays muted.
+// A look back at earlier matches shows each one's scoreboard for a few
+// seconds, ending with the winning leg; a live match that the app joins
+// late only loses its first half minute. A variable for the tests, which
+// mostly start part-way through a match.
+var recapWindow = 30 * time.Second
+
+// unmuted are the events a recap still sends: they describe the broadcast,
+// not the match.
+var unmuted = map[string]bool{EvStarted: true, EvBreak: true, EvBreakEnd: true, EvAdvert: true, EvAdvertEnd: true}
 
 type blockedScore struct {
 	v     int
@@ -230,6 +245,33 @@ var (
 
 // Update feeds one frame and returns the events it completed.
 func (t *Tracker) Update(r Reading) []Event {
+	return t.muteRecap(t.update(r))
+}
+
+// muteRecap drops the game events of a match seen for less than
+// recapWindow that did not start fresh (no sets or legs, both players on a
+// start score): most likely a look back at an earlier match, whose winning
+// leg would otherwise set off every effect.
+func (t *Tracker) muteRecap(ev []Event) []Event {
+	if t.recapSince.IsZero() {
+		return ev
+	}
+	s := &t.S
+	fresh := s.Sets == [2]int{} && s.Legs == [2]int{} && startScores[s.Scores[0]] && startScores[s.Scores[1]]
+	if fresh || t.now().Sub(t.recapSince) >= recapWindow {
+		t.recapSince = time.Time{}
+		return ev
+	}
+	var out []Event
+	for _, e := range ev {
+		if unmuted[e.Type] {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func (t *Tracker) update(r Reading) []Event {
 	if ev := t.winnerShown(r); ev != nil {
 		return ev
 	}
@@ -279,6 +321,7 @@ func (t *Tracker) Update(r Reading) []Event {
 				t.legLast, t.chance, t.behind, t.rewound = -1, [2]string{}, [2]int{}, [2]int{}
 			}
 			t.pair = s.Names
+			t.recapSince = t.now()
 			s.Phase = PhasePlaying
 			ev = append(ev, Event{Type: EvStarted, Player: s.Names[0] + " vs " + s.Names[1]})
 		}
