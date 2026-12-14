@@ -365,3 +365,35 @@ func TestStatistics(t *testing.T) {
 		t.Fatalf("last visit %d by %q", s.LastVisit, s.LastVisitBy)
 	}
 }
+
+func TestWrongScoreIsReplaced(t *testing.T) {
+	tr := NewTracker()
+	clock := time.Unix(0, 0)
+	tr.now = func() time.Time { return clock }
+	step := func(f Reading) []Event {
+		clock = clock.Add(500 * time.Millisecond)
+		return tr.Update(f)
+	}
+	step(frame(170, 2, 0, 0, 0, 0)) // misread, confirmed by the next frame
+	step(frame(170, 2, 0, 0, 0, 0))
+	if tr.S.Scores != [2]int{170, 2} {
+		t.Fatalf("scores %v", tr.S.Scores)
+	}
+	var ev []Event
+	for i := 0; i < 8; i++ {
+		ev = append(ev, step(frame(131, 341, 0, 0, 0, 0))...)
+	}
+	if tr.S.Scores != [2]int{131, 341} {
+		t.Fatalf("scores %v after resync", tr.S.Scores)
+	}
+	for _, e := range ev {
+		if (e.Type == EvVisit || e.Type == Ev180) && e.Player == "Van der Velde" {
+			t.Fatalf("event from a resync: %+v", e)
+		}
+	}
+	// A real visit afterwards is reported again.
+	step(frame(131, 241, 0, 0, 0, 0))
+	if ev := step(frame(131, 241, 0, 0, 0, 0)); len(ev) == 0 || ev[0].Type != EvVisit || ev[0].Value != 100 {
+		t.Fatalf("visit after resync: %+v", ev)
+	}
+}

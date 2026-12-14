@@ -121,7 +121,21 @@ type Tracker struct {
 	// legsPerSet is learned from the first set won; 3 until then.
 	legsPerSet  int
 	lastOverlay time.Time
+	// blocked counts how long a score has been read that the rules reject
+	// (a rise within a leg), per player.
+	blocked [2]blockedScore
 }
+
+type blockedScore struct {
+	v     int
+	since time.Time
+}
+
+// resyncAfter is how long a rejected score must be read without change
+// before it replaces the accepted one. A misread accepted once (two equal
+// frames during a graphic transition) would otherwise block every correct
+// reading until the next leg.
+const resyncAfter = 3 * time.Second
 
 // NewTracker returns an empty tracker.
 func NewTracker() *Tracker {
@@ -274,10 +288,25 @@ func (t *Tracker) Update(r Reading) []Event {
 		}
 		// No visit leaves 1. A score only goes up when a new leg starts,
 		// and then to a start value (501, or 301/701/1001 in other formats).
-		if !ok || score == 1 || score > 1001 ||
-			(t.known[k] && score > s.Scores[p] && !startScores[score]) {
+		if !ok || score == 1 || score > 1001 {
 			continue
 		}
+		if t.known[k] && score > s.Scores[p] && !startScores[score] {
+			b := &t.blocked[p]
+			if b.v != score {
+				*b = blockedScore{score, t.now()}
+				continue
+			}
+			if t.now().Sub(b.since) < resyncAfter {
+				continue
+			}
+			// Take the reading over without events: the accepted value
+			// was wrong, so no visit can be derived from it.
+			*b = blockedScore{}
+			s.Scores[p] = score
+			continue
+		}
+		t.blocked[p] = blockedScore{}
 		if visit := s.Scores[p] - score; t.known[k] && !legWon[0] && !legWon[1] && visit > 0 && visit <= 180 {
 			s.visit(p, visit)
 			ev = append(ev, Event{Type: EvVisit, Player: s.Names[p], Value: visit})

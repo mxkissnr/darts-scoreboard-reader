@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.3.1
+
+- **A score read wrongly at the start of a match no longer blocks the player's score until the next leg: when the screen shows a different score for three seconds, it is taken over (without a visit event).**
+
 ## 0.3.0
 
 - **New capture mode `stream`: the app keeps a screen recording running instead of taking a screenshot per frame, so events arrive about a second earlier. It needs about a quarter of a CPU core more; the default stays `screencap`.**
