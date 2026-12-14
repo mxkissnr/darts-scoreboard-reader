@@ -157,7 +157,10 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		vals[p] = map[string]string{}
 		for _, k := range keys {
 			if k == "finish" && memo[p].agreed && memo[p].score == prev[p] {
+				// The readers of this player already run: same lock.
+				mu.Lock()
 				vals[p][k] = memo[p].text
+				mu.Unlock()
 				continue
 			}
 			wg.Add(1)

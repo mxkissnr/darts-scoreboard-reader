@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.8.3
+
+- **Fixes a crash (concurrent map writes) when the known checkout path was filled in while the other fields of the same player were still being read.**
+
 ## 0.8.2
 
 - **Adverts after a match are recognised too: the phase stayed on finished until the next match.**
