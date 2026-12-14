@@ -128,7 +128,7 @@ func entities() []entity {
 			"state_topic":              TopicBracket,
 			"device_class":             "timestamp",
 			"json_attributes_topic":    TopicBracket,
-			"json_attributes_template": "{{ {'rounds': value_json.rounds} | tojson }}",
+			"json_attributes_template": "{{ {'rounds': value_json.rounds, 'players': value_json.players} | tojson }}",
 		}},
 		entity{"binary_sensor", "overlay", "Scoreboard visible", "{{ 'ON' if value_json.overlay else 'OFF' }}", "mdi:scoreboard", nil},
 		entity{"event", "event", "Darts event", "", "mdi:bullseye", map[string]any{

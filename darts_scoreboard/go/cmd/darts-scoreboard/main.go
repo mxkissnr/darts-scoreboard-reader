@@ -99,9 +99,10 @@ func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *
 		Sessions    []schedule.Session `json:"sessions"`
 	}{Updated: now.UTC(), Sessions: []schedule.Session{}}
 	draw := struct {
-		Updated time.Time         `json:"updated"`
-		Rounds  [][]schedule.Slot `json:"rounds"`
-	}{Updated: now.UTC(), Rounds: [][]schedule.Slot{}}
+		Updated time.Time                  `json:"updated"`
+		Rounds  [][]schedule.Slot          `json:"rounds"`
+		Players map[string]schedule.Player `json:"players"`
+	}{Updated: now.UTC(), Rounds: [][]schedule.Slot{}, Players: map[string]schedule.Player{}}
 	if title := schedule.Title(now); title != "" {
 		page, err := schedule.Fetch(ctx, client, ua, title)
 		if err != nil {
@@ -119,6 +120,9 @@ func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *
 		}
 		if r := schedule.ParseBracket(page); r != nil {
 			draw.Rounds = r
+		}
+		if p := schedule.ParsePlayers(page); p != nil {
+			draw.Players = p
 		}
 		slog.Debug("world championship", "sessions", len(all), "draw", len(draw.Rounds))
 	}

@@ -19,7 +19,7 @@ type Slot struct {
 var roundSizes = []int{128, 64, 32, 16, 8, 4, 2}
 
 var (
-	bracketLineRe = regexp.MustCompile(`^\|\s*RD(\d)-(team|score|seed)(\d+)\s*=\s*(.*?)\s*$`)
+	bracketLineRe = regexp.MustCompile(`^\|\s*RD([1-4])-(team|score|seed)(\d+)\s*=\s*(.*?)\s*$`)
 	flagRe        = regexp.MustCompile(`\{\{PDCFlag\|([^}]*)\}\}`)
 	templateRe    = regexp.MustCompile(`\{\{[^}]*\}\}`)
 	// splitRe finds a second field on the same line ("... | RD1-score07=").
@@ -61,9 +61,12 @@ func ParseBracket(page string) [][]Slot {
 		idx, _ := strconv.Atoi(m[3])
 		var round, pos int
 		if finals {
+			if rd > 3 {
+				continue
+			}
 			round, pos = 3+rd, idx-1
 		} else {
-			if section < 0 || section > 7 || rd > 4 {
+			if section < 0 || section > 7 {
 				continue
 			}
 			round, pos = rd-1, section*(16>>(rd-1))+idx-1

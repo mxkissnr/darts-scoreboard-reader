@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -104,5 +105,34 @@ func TestLive(t *testing.T) {
 	s[0].Matches[1].Winner = 2
 	if Live(s, at(22, 0), 10*time.Minute) {
 		t.Error("all matches decided, still live")
+	}
+}
+
+// Malformed lines must not crash the parser.
+func TestParseBracketMalformed(t *testing.T) {
+	b, _ := os.ReadFile("testdata/draw.wiki")
+	bad := "\n| RD0-team01 = x\n| RD9-team01 = x\n| RD1-team999 = x\n| RD4-team00 = x\n"
+	ParseBracket(strings.Replace(string(b), "16TeamBracket", "16TeamBracket"+bad, 1) + bad)
+}
+
+func TestParsePlayers(t *testing.T) {
+	b, err := os.ReadFile("testdata/qualifiers.wiki")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := ParsePlayers(string(b))
+	if len(p) != 128 {
+		t.Errorf("%d players", len(p))
+	}
+	for name, want := range map[string]Player{
+		"Luke Littler":     {"ENG", 1},
+		"Martin Schindler": {"GER", 12},
+		"Ross Smith":       {"ENG", 7},
+		"Dawid Herberg":    {"POL", 0},
+		"András Borbély":   {"HUN", 0},
+	} {
+		if got := p[name]; got != want {
+			t.Errorf("%s: %+v, want %+v", name, got, want)
+		}
 	}
 }
