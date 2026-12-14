@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.7.0
+
+- **New phase `advert` with events `advert_started` / `advert_ended`: an advert break is told apart from other broadcast without the scoreboard by the broadcaster's logo (the cyan line of the Sport1 logo, checked every four seconds).**
+
 ## 0.6.4
 
 - **When a paused recording resumes a few seconds early and shows the start of the leg again, the replayed visits (and the 180 tile) are no longer counted a second time.**

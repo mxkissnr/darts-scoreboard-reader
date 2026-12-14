@@ -762,3 +762,50 @@ func TestRewoundRecordingCountsNoVisitTwice(t *testing.T) {
 		}
 	}
 }
+
+func TestAdvertFromLogo(t *testing.T) {
+	tr := NewTracker()
+	on, off := true, false
+	// Each logo check is one frame.
+	check := func(r Reading, v *bool) []Event { r.Logo = v; return tr.Update(r) }
+	play := frame(501, 501, 0, 0, 0, 0)
+	feed(tr, play)
+	check(play, &on)
+	gone := Reading{Names: play.Names}
+	// One check without the logo is not enough.
+	if ev := check(gone, &off); len(ev) != 0 || tr.S.Phase != PhasePlaying {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+	ev := check(gone, &off)
+	if len(ev) != 1 || ev[0].Type != EvAdvert || tr.S.Phase != PhaseAdvert {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+	// Frames without a check change nothing.
+	if ev := feed(tr, gone); len(ev) != 0 || tr.S.Phase != PhaseAdvert {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+	// The logo back without the scoreboard: a break until it returns.
+	check(gone, &on)
+	if ev := check(gone, &on); len(ev) != 1 || ev[0].Type != EvAdvertEnd || tr.S.Phase != PhaseBreak {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+	if ev := feed(tr, play); len(ev) != 1 || ev[0].Type != EvBreakEnd {
+		t.Fatalf("got %v", ev)
+	}
+	// Straight back to the scoreboard.
+	check(gone, &off)
+	check(gone, &off)
+	if ev := feed(tr, play); len(ev) != 1 || ev[0].Type != EvAdvertEnd || tr.S.Phase != PhasePlaying {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+}
+
+func TestNoAdvertWithoutLogo(t *testing.T) {
+	tr := NewTracker()
+	off := false
+	feed(tr, frame(501, 501, 0, 0, 0, 0))
+	gone := Reading{Logo: &off}
+	if ev := feed(tr, gone, gone, gone); len(ev) != 0 || tr.S.Phase != PhasePlaying {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+}

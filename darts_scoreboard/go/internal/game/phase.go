@@ -10,10 +10,11 @@ const (
 	PhasePlaying  = "playing"  // scoreboard on screen
 	PhaseBreak    = "break"    // scoreboard gone for a while during a match
 	PhaseFinished = "finished" // match won, until the next pair shows up
+	PhaseAdvert   = "advert"   // broadcaster's logo gone during a match
 )
 
 // Phases lists every phase.
-var Phases = []string{PhaseOff, PhasePlaying, PhaseBreak, PhaseFinished}
+var Phases = []string{PhaseOff, PhasePlaying, PhaseBreak, PhaseFinished, PhaseAdvert}
 
 // breakAfter is how long the scoreboard must be gone before it counts as a
 // break; replays and close-ups hide it for a few seconds all the time.
@@ -30,6 +31,22 @@ func (t *Tracker) phase(r Reading) []Event {
 	} else {
 		t.overlayRun = 0
 	}
+	if r.Logo != nil {
+		if *r.Logo {
+			t.logoSeen, t.logoGone = true, 0
+			t.logoBack++
+		} else {
+			t.logoGone++
+			t.logoBack = 0
+		}
+	}
+	// Adverts: the logo, seen before in this broadcast, is gone in two
+	// checks in a row while the scoreboard is gone too. A broadcaster whose
+	// logo is never seen keeps the plain break.
+	if (s.Phase == PhasePlaying || s.Phase == PhaseBreak) && !r.Overlay && t.logoSeen && t.logoGone >= 2 {
+		s.Phase = PhaseAdvert
+		return []Event{{Type: EvAdvert}}
+	}
 	switch s.Phase {
 	case PhaseOff:
 		// The scoreboard alone means a match is on, even before both names
@@ -41,6 +58,16 @@ func (t *Tracker) phase(r Reading) []Event {
 		if !r.Overlay && t.now().Sub(t.lastOverlay) > breakAfter {
 			s.Phase = PhaseBreak
 			return []Event{{Type: EvBreak}}
+		}
+	case PhaseAdvert:
+		// Back to the match, or to a break until the scoreboard returns.
+		if t.overlayRun >= 2 {
+			s.Phase = PhasePlaying
+			return []Event{{Type: EvAdvertEnd}}
+		}
+		if t.logoBack >= 2 {
+			s.Phase = PhaseBreak
+			return []Event{{Type: EvAdvertEnd}}
 		}
 	case PhaseBreak:
 		// Two frames in a row, like every other reading: a single frame
@@ -56,6 +83,7 @@ func (t *Tracker) phase(r Reading) []Event {
 // Off marks that no watched app is in front (TV off, other app).
 func (t *Tracker) Off() {
 	t.S.Phase = PhaseOff
+	t.logoGone, t.logoBack = 0, 0
 }
 
 // finishes updates OnFinish and reports a set or match dart when a player

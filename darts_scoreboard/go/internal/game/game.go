@@ -25,6 +25,9 @@ type Reading struct {
 	// Winner is the name on the "WINNER" banner that replaces the
 	// scoreboard when a match ends.
 	Winner string
+	// Logo says whether the broadcaster's logo was on screen; nil in the
+	// frames where it was not checked.
+	Logo *bool
 }
 
 // State is the accepted match state.
@@ -114,12 +117,15 @@ const (
 	EvSuddenDeath     = "sudden_death"
 	EvWhitewash       = "whitewash"
 	EvComeback        = "comeback"
+	EvAdvert          = "advert_started"
+	EvAdvertEnd       = "advert_ended"
 )
 
 // EventTypes lists every type, for the Home Assistant event entity.
 var EventTypes = []string{Ev180, EvCheckout, EvHighFinish, EvLegWon, EvSetWon, EvMatchWon,
 	EvVisit, EvSetDart, EvMatchDart, EvStarted, EvBreak, EvBreakEnd, EvNineDarter,
-	EvNoScore, EvSetDartMissed, EvMatchDartMissed, EvDecidingLeg, EvSuddenDeath, EvWhitewash, EvComeback}
+	EvNoScore, EvSetDartMissed, EvMatchDartMissed, EvDecidingLeg, EvSuddenDeath, EvWhitewash, EvComeback,
+	EvAdvert, EvAdvertEnd}
 
 // Values of a leg_won event: whether the leg also decided the set or match,
 // so an automation can show only the biggest effect.
@@ -173,6 +179,11 @@ type Tracker struct {
 	// the start of the leg (a paused stream resumed a few seconds early); the
 	// replayed visit back down to it is not counted again.
 	rewound [2]int
+	// logoSeen: the broadcaster's logo was seen at least once, so its
+	// absence means something. logoGone and logoBack count the checks in a
+	// row without and with it.
+	logoSeen           bool
+	logoGone, logoBack int
 }
 
 type blockedScore struct {

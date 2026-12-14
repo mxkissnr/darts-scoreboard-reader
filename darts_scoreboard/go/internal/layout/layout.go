@@ -67,6 +67,12 @@ var (
 	NumberPanel = image.Rect(3300, 1780, 3640, 1950)
 )
 
+// LogoBar is the cyan line under "LIVE" in the broadcaster's logo (Sport1,
+// top left). The logo is on screen during the broadcast and gone during
+// adverts; an advert may put its own logo in the same corner, but not this
+// line.
+var LogoBar = image.Rect(240, 330, 620, 370)
+
 // Band is the row range that must be captured to cover every field.
 var Band = image.Rect(0, 1640, RefW, 2060)
 

@@ -178,3 +178,23 @@ func num(s string) *int {
 	}
 	return nil
 }
+
+// LogoShown reports whether the line of the broadcaster's logo is on
+// screen: at least a fifth of layout.LogoBar is cyan (about two fifths with
+// the logo, none without it).
+func LogoShown(img image.Image, w, h int) bool {
+	r := layout.Scale(layout.LogoBar, w, h).Intersect(img.Bounds())
+	if r.Empty() {
+		return false
+	}
+	n := 0
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
+			if c.B > 180 && c.G > 150 && c.R < 140 && int(c.B)-int(c.R) > 80 {
+				n++
+			}
+		}
+	}
+	return n*5 >= r.Dx()*r.Dy()
+}

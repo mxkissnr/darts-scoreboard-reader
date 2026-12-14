@@ -27,7 +27,7 @@ One device, **Darts Scoreboard**, with:
 | `sensor.darts_scoreboard_frame_time` | Diagnostic: mean time per frame over the last 30 s (unknown while no watched app is open) |
 | `sensor.darts_scoreboard_rejected_readings` | Diagnostic: share of frames in the last 30 s with a reading the darts rules rejected; a high value means the field positions do not fit |
 | `sensor.darts_scoreboard_last_thrower` / `next_thrower` | Player whose score changed last / the other one |
-| `sensor.darts_scoreboard_phase` | `off` (no watched app in front), `playing`, `break` (scoreboard gone for over a minute during a match), `finished` (match won) |
+| `sensor.darts_scoreboard_phase` | `off` (no watched app in front), `playing`, `break` (scoreboard gone for over a minute during a match), `finished` (match won), `advert` (the broadcaster's logo is gone during a match, see below) |
 | `binary_sensor.darts_scoreboard_p1_on_finish` | Score can be checked out (170 or less, no bogey number) |
 | `binary_sensor.darts_scoreboard_overlay` | Scoreboard currently on screen |
 | `event.darts_scoreboard_event` | see below, each with `player` and `value`, and `favorite: true` for a favourite player |
@@ -51,6 +51,7 @@ Events:
 | `whitewash` | With `match_won`: the loser won no set (no leg in a legs-only match) | |
 | `comeback` | With `match_won`: the winner was two or more sets (legs) behind during the match | largest deficit |
 | `break_started` / `break_ended` | Scoreboard gone for over a minute during a match / back | |
+| `advert_started` / `advert_ended` | Advert break: the broadcaster's logo is gone in two checks in a row while the scoreboard is gone / logo or scoreboard back. After an advert without the scoreboard the phase is `break` until it returns (then `break_ended`) | |
 
 Example automation trigger:
 
@@ -81,6 +82,7 @@ conditions:
 - During the world championship, a player name read from the scoreboard is replaced by the closest qualifier name from the draw when exactly one is within one edit (two from eight letters); short names must match exactly.
 - A 180 is a score drop of exactly 180, or the 180 graphic appearing when the drop itself was missed.
 - A checkout is a leg won; its value is the score the winner had left.
+- **Adverts**: every four seconds the app also captures a few rows at the top left and looks for the cyan line under "LIVE" in the Sport1 logo. The logo is on screen throughout the broadcast and gone during adverts (an advert may show its own logo there, but not that line). A broadcaster whose logo is never seen keeps the plain `break` phase. Sponsor clips between the adverts count as advert.
 
 - **World Championship schedule** (option `world_championship`, on by default): from December to 10 January the app reads the order of play and the results from the English Wikipedia page of the PDC World Darts Championship every five minutes (via Wikipedia's API, nothing else is contacted). Volunteers update that page, usually a few minutes after a match ends, so it has results but no live scores; the match on TV is live through the scoreboard sensors. Turn the option off to make no requests outside your network.
 

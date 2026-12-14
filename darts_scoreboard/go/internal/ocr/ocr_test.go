@@ -3,6 +3,8 @@ package ocr
 import (
 	"image"
 	"image/color"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -94,6 +96,37 @@ func TestBinarizeRowsGradient(t *testing.T) {
 	for _, b := range bin {
 		if b {
 			t.Fatal("ink on an empty panel")
+		}
+	}
+}
+
+func TestLogoShown(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1200, 500))
+	if LogoShown(img, 3840, 2160) {
+		t.Fatal("logo on a black screen")
+	}
+	// The cyan line under "LIVE".
+	for y := 345; y < 360; y++ {
+		for x := 255; x < 610; x++ {
+			img.Set(x, y, color.RGBA{80, 200, 230, 255})
+		}
+	}
+	if !LogoShown(img, 3840, 2160) {
+		t.Fatal("logo not found")
+	}
+}
+
+// TestLogoGolden checks local crops of the top-left corner (testdata is
+// not committed): logo_on* with the logo, logo_off* during adverts.
+func TestLogoGolden(t *testing.T) {
+	files, _ := filepath.Glob("testdata/logo_*.png")
+	if len(files) == 0 {
+		t.Skip("no logo crops in testdata")
+	}
+	for _, f := range files {
+		want := strings.HasPrefix(filepath.Base(f), "logo_on")
+		if got := LogoShown(loadPNG(t, f), 3840, 2160); got != want {
+			t.Errorf("%s: logo %v, want %v", f, got, want)
 		}
 	}
 }

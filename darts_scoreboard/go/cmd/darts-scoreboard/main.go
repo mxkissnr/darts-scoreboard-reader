@@ -34,6 +34,10 @@ var version = "dev"
 
 const focusEvery = 10 * time.Second
 
+// logoEvery is how often the broadcaster's logo is checked: a separate
+// screencap of a few rows, too slow for every frame.
+const logoEvery = 4 * time.Second
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -175,6 +179,7 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		connected   bool
 		active      bool
 		lastFocus   time.Time
+		lastLogo    time.Time
 		lastPayload []byte
 		lastErr     string
 		// stream is the running screen recording in capture mode
@@ -274,6 +279,16 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 			if err != nil {
 				logErr("ocr", err)
 				break
+			}
+			if time.Since(lastLogo) >= logoEvery {
+				lastLogo = time.Now()
+				lb := layout.Scale(layout.LogoBar, w, h)
+				if li, err := dev.Band(ctx, lb.Min.Y, lb.Max.Y); err != nil {
+					slog.Debug("logo check", "err", err)
+				} else {
+					shown := ocr.LogoShown(li, w, h)
+					reading.Logo = &shown
+				}
 			}
 			if known := roster.Load(); known != nil {
 				for p := range reading.Names {
