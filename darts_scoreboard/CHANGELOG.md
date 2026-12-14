@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.6.4
+
+- **When a paused recording resumes a few seconds early and shows the start of the leg again, the replayed visits (and the 180 tile) are no longer counted a second time.**
+
 ## 0.6.3
 
 - **The end of a match is now detected from the "WINNER" banner that replaces the scoreboard after the match-winning dart. The last checkout, leg, set and match_won are reported, even though the scoreboard never shows the final leg.**

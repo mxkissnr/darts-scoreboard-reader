@@ -169,6 +169,10 @@ type Tracker struct {
 	// behind is the largest deficit each player had in this match, in sets
 	// (or legs when the board shows no sets).
 	behind [2]int
+	// rewound is a player's score from before the recording jumped back to
+	// the start of the leg (a paused stream resumed a few seconds early); the
+	// replayed visit back down to it is not counted again.
+	rewound [2]int
 }
 
 type blockedScore struct {
@@ -258,7 +262,7 @@ func (t *Tracker) Update(r Reading) []Event {
 				t.known = map[string]bool{}
 				t.lastLow = [2]int{}
 				t.legsPerSet = 3
-				t.legLast, t.chance, t.behind = -1, [2]string{}, [2]int{}
+				t.legLast, t.chance, t.behind, t.rewound = -1, [2]string{}, [2]int{}, [2]int{}
 			}
 			t.pair = s.Names
 			s.Phase = PhasePlaying
@@ -359,7 +363,7 @@ func (t *Tracker) Update(r Reading) []Event {
 		t.lastLow = [2]int{}
 		t.legVisits = [2]int{}
 		t.fromStart = [2]bool{}
-		t.legLast, t.chance = -1, [2]string{}
+		t.legLast, t.chance, t.rewound = -1, [2]string{}, [2]int{}
 		if s.Phase != PhaseFinished {
 			ev = append(ev, t.nextLeg()...)
 		}
@@ -392,9 +396,20 @@ func (t *Tracker) Update(r Reading) []Event {
 		// that is the old score with one digit lost (310 read as 30: the
 		// thin "1" goes missing) is a misread too. Both are taken over only
 		// after staying on screen for resyncAfter.
-		jump := score > s.Scores[p] && !startScores[score] ||
+		//
+		// A rise to the start score belongs to a new leg only when the leg
+		// counter moved or a player was in checkout range. Otherwise the
+		// recording jumped back to the start of the leg, and the replayed
+		// visits would count twice.
+		newLeg := legWon[0] || legWon[1] || t.lastLow[0] > 0 || t.lastLow[1] > 0
+		rewind := score > s.Scores[p] && startScores[score] && !newLeg
+		jump := score > s.Scores[p] && (!startScores[score] || rewind) ||
 			s.Scores[p]-score > 180 && lostDigit(s.Scores[p], score)
 		if t.known[k] && jump {
+			if rewind {
+				// The replay shows the 180 tile again; it was counted.
+				t.last180 = t.now()
+			}
 			b := &t.blocked[p]
 			if b.v != score {
 				*b = blockedScore{score, t.now()}
@@ -407,6 +422,9 @@ func (t *Tracker) Update(r Reading) []Event {
 			// Take the reading over without events: the accepted value
 			// was wrong, so no visit can be derived from it.
 			*b = blockedScore{}
+			if rewind {
+				t.rewound[p] = s.Scores[p]
+			}
 			s.Scores[p] = score
 			if score >= 2 && score <= 170 {
 				t.lastLow[p] = score
@@ -414,6 +432,18 @@ func (t *Tracker) Update(r Reading) []Event {
 			continue
 		}
 		t.blocked[p] = blockedScore{}
+		if t.rewound[p] > 0 && score != s.Scores[p] {
+			back := score == t.rewound[p]
+			t.rewound[p] = 0
+			if back {
+				// The replay reached the score from before the rewind.
+				s.Scores[p] = score
+				if score >= 2 && score <= 170 {
+					t.lastLow[p] = score
+				}
+				continue
+			}
+		}
 		if visit := s.Scores[p] - score; t.known[k] && !legWon[0] && !legWon[1] && visit > 0 && visit <= 180 {
 			if t.chance[p] != "" {
 				ev = append(ev, Event{Type: t.chance[p] + "_missed", Player: s.Names[p], Value: s.Scores[p]})

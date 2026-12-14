@@ -733,3 +733,32 @@ func TestWinnerBanner(t *testing.T) {
 		t.Fatalf("got %v", ev)
 	}
 }
+
+func TestRewoundRecordingCountsNoVisitTwice(t *testing.T) {
+	for _, wait := range []time.Duration{time.Second, 5 * time.Second} {
+		tr := NewTracker()
+		clock := time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)
+		tr.now = func() time.Time { return clock }
+		feed(tr, frame(501, 501, 1, 0, 0, 0))
+		if ev := feed(tr, frame(321, 501, 1, 0, 0, 0)); len(ev) != 1 || ev[0].Type != Ev180 {
+			t.Fatalf("first 180: %v", ev)
+		}
+		// The paused recording resumes a few seconds early: 501 again,
+		// then the same 180 a second time.
+		feed(tr, frame(501, 501, 1, 0, 0, 0))
+		clock = clock.Add(wait)
+		feed(tr, frame(501, 501, 1, 0, 0, 0))
+		ev := feed(tr, frame(321, 501, 1, 0, 0, 0))
+		tile := frame(321, 501, 1, 0, 0, 0)
+		tile.TileCount = ip(1)
+		ev = append(ev, feed(tr, tile)...)
+		if len(ev) != 0 || tr.S.Count180[0] != 1 || tr.S.Scores[0] != 321 {
+			t.Fatalf("wait %v: got %v, 180s %d, score %d", wait, ev, tr.S.Count180[0], tr.S.Scores[0])
+		}
+		// The game goes on as normal.
+		clock = clock.Add(2 * time.Minute)
+		if ev := feed(tr, frame(141, 501, 1, 0, 0, 0)); len(ev) != 1 || ev[0].Type != Ev180 {
+			t.Fatalf("wait %v: next 180: %v", wait, ev)
+		}
+	}
+}
