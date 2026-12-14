@@ -3,6 +3,7 @@ package ocr
 import (
 	"image"
 	"image/color"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -127,6 +128,22 @@ func TestLogoGolden(t *testing.T) {
 		want := strings.HasPrefix(filepath.Base(f), "logo_on")
 		if got := LogoShown(loadPNG(t, f), 3840, 2160); got != want {
 			t.Errorf("%s: logo %v, want %v", f, got, want)
+		}
+	}
+}
+
+func TestTileShown(t *testing.T) {
+	files, _ := filepath.Glob("testdata/sb_*.png")
+	if len(files) == 0 {
+		t.Skip("no local testdata (broadcast crops are not committed)")
+	}
+	for _, f := range files {
+		id := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "sb_"), ".png")
+		tile := "testdata/t180_" + id + ".png"
+		_, err := os.Stat(tile)
+		want := err == nil
+		if got := TileShown(band(t, f, tile), 3840, 2160); got != want {
+			t.Errorf("%s: tile %v, want %v", id, got, want)
 		}
 	}
 }

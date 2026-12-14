@@ -2,6 +2,12 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.8.0
+
+- **Scores, sets and legs are read in well under a millisecond: the app learns the digits of the scoreboard from tesseract while it runs and reads every number it knows without it (about 400 ms before). Events come out about half a second after the score shows, with capture mode `stream` and an interval of 0.2 seconds.**
+- **The capture interval can be set down to 0.2 seconds (was 0.5).**
+- **The 180 tile is only read when it is on screen; before, its empty place on the moving picture went to tesseract in every frame.**
+
 ## 0.7.4
 
 - **A look back at earlier matches no longer sets off effects: a match first seen part-way through sends no game events for its first 30 seconds.**

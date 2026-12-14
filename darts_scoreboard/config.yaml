@@ -1,5 +1,5 @@
 name: "Darts Scoreboard"
-version: "0.7.4"
+version: "0.8.0"
 slug: "darts_scoreboard"
 # Work in progress: Home Assistant shows an "experimental" badge.
 stage: experimental
@@ -35,7 +35,7 @@ options:
   debug_logging: false
 schema:
   shield_host: str
-  interval_seconds: float(0.25,10)
+  interval_seconds: float(0.2,10)
   capture_mode: list(screencap|stream)
   apps:
     - str

@@ -40,6 +40,9 @@ var psm = map[layout.Kind]string{
 type Reader struct {
 	mu    sync.Mutex
 	cache map[string]cached
+	// digits holds the learned digit patterns per kind of number field,
+	// shared by both players ("score", "sets", ...).
+	digits map[string]*glyphs
 }
 
 type cached struct {
@@ -49,7 +52,22 @@ type cached struct {
 }
 
 // NewReader returns a Reader with an empty cache.
-func NewReader() *Reader { return &Reader{cache: map[string]cached{}} }
+func NewReader() *Reader {
+	return &Reader{cache: map[string]cached{}, digits: map[string]*glyphs{}}
+}
+
+// patterns returns the digit patterns for a field.
+func (rd *Reader) patterns(name string) *glyphs {
+	name = strings.TrimPrefix(strings.TrimPrefix(name, "p1_"), "p2_")
+	rd.mu.Lock()
+	defer rd.mu.Unlock()
+	g := rd.digits[name]
+	if g == nil {
+		g = &glyphs{}
+		rd.digits[name] = g
+	}
+	return g
+}
 
 // Read returns the raw text of one field. r is in screen coordinates.
 func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r image.Rectangle) (string, error) {
@@ -65,6 +83,14 @@ func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r i
 	rd.mu.Unlock()
 	if ok && c.w == w && c.h == h && similar(c.bin, bin) {
 		return c.text, nil
+	}
+	if f.Kind == layout.Digits {
+		if text, ok := rd.patterns(f.Name).read(bin, w, h); ok {
+			rd.mu.Lock()
+			rd.cache[f.Name] = cached{bin: bin, w: w, h: h, text: text}
+			rd.mu.Unlock()
+			return text, nil
+		}
 	}
 	full := toImage(bin, w, h)
 	var text, again string
@@ -85,6 +111,8 @@ func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r i
 		}
 		if again != text {
 			text = ""
+		} else if err == nil {
+			rd.patterns(f.Name).learn(bin, w, h, text)
 		}
 	} else {
 		text, err = tesseract(ctx, full, whitelist[f.Kind], psm[f.Kind])

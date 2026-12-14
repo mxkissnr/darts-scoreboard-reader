@@ -44,8 +44,10 @@ func LoadOptions(path string) (Options, error) {
 	if o.ShieldHost == "" {
 		return o, errors.New("option shield_host is empty")
 	}
-	if o.IntervalSeconds < 0.5 {
-		o.IntervalSeconds = 0.5
+	// Digit fields are read from learned patterns in well under a
+	// millisecond, so a frame can follow every 0.2 s (stream mode).
+	if o.IntervalSeconds < 0.2 {
+		o.IntervalSeconds = 0.2
 	}
 	return o, nil
 }

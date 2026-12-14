@@ -65,6 +65,8 @@ func Fields() []Field {
 var (
 	NamePanel   = image.Rect(2620, 1872, 3200, 1950)
 	NumberPanel = image.Rect(3300, 1780, 3640, 1950)
+	// TileBar is the light blue bar along the left edge of the 180 tile.
+	TileBar = image.Rect(132, 1680, 148, 2000)
 )
 
 // LogoBar is the cyan line under "LIVE" in the broadcaster's logo (Sport1,

@@ -4,7 +4,7 @@ configuration:
     description: IP-Adresse des Android-TV-Geräts (Port 5555 wird ergänzt). Netzwerk-Debugging muss an sein.
   interval_seconds:
     name: Aufnahme-Intervall
-    description: Sekunden zwischen zwei Bildschirmaufnahmen, solange eine beobachtete App offen ist.
+    description: Sekunden zwischen zwei Bildschirmaufnahmen, solange eine beobachtete App offen ist (0,2 bis 10). Mit Aufnahmemodus stream meldet 0,2 einen Wurf etwa eine halbe Sekunde, nachdem er im Bild steht.
   capture_mode:
     name: Aufnahme-Art
     description: "screencap: ein Bildschirmfoto pro Bild (etwa 0,6 s, wenig Rechenlast). stream: laufende Bildschirmaufnahme des Geräts, hier dekodiert (Bild sofort da, kostet etwa einen Viertel CPU-Kern, solange die beobachtete App offen ist)."

@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
+	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
 )
 
 // Test images are 4K crops: sb_* holds x 2250.. of rows 1640..2060 (the
@@ -157,4 +158,64 @@ func firstTo(h string) int {
 	tr.Update(r)
 	tr.Update(r)
 	return tr.S.FirstTo
+}
+
+// TestGoldenLearnedDigits reads every golden frame with one reader, so the
+// digit patterns learned from earlier frames answer later ones, and then
+// again from patterns alone where they match: both rounds must give the
+// golden summaries.
+func TestGoldenLearnedDigits(t *testing.T) {
+	needTesseract(t)
+	b, err := os.ReadFile("testdata/golden.json")
+	if os.IsNotExist(err) {
+		t.Skip("no local testdata (broadcast crops are not committed)")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]string
+	if err := json.Unmarshal(b, &want); err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 0, len(want))
+	for id := range want {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	rd := NewReader()
+	for round := 0; round < 2; round++ {
+		for _, id := range ids {
+			rd.cache = map[string]cached{} // no shortcut through unchanged pixels
+			img := band(t, "testdata/sb_"+id+".png", "testdata/t180_"+id+".png")
+			r, overlay, err := rd.Frame(context.Background(), img, 3840, 2160)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := summary(r, overlay, false); got != want[id] {
+				t.Errorf("round %d %s\n got: %s\nwant: %s", round, id, got, want[id])
+			}
+		}
+	}
+	// The patterns must carry the score fields of the second round.
+	hits, total := 0, 0
+	for _, id := range ids {
+		img := band(t, "testdata/sb_"+id+".png", "testdata/t180_"+id+".png")
+		if !Overlay(img, 3840, 2160) {
+			continue
+		}
+		for _, f := range layout.Fields() {
+			if f.Kind != layout.Digits || !strings.HasSuffix(f.Name, "_score") {
+				continue
+			}
+			bin, w, h := binarize(img, layout.Scale(f.R, 3840, 2160))
+			total++
+			if _, ok := rd.patterns(f.Name).read(bin, w, h); ok {
+				hits++
+			}
+		}
+	}
+	t.Logf("score fields read from patterns: %d of %d", hits, total)
+	if hits*2 < total {
+		t.Errorf("patterns read only %d of %d score fields", hits, total)
+	}
 }

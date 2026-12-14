@@ -101,15 +101,21 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		fields[f.Name] = f
 	}
 
-	if label, err := read(fields["tile_label"]); err != nil {
-		return r, false, err
-	} else if strings.Contains(label, "180") {
-		t, err := read(fields["tile_count"])
+	// The tile sits on the moving picture, so its label would go to
+	// tesseract in every frame; its blue bar says first whether it is there.
+	if TileShown(img, w, h) {
+		label, err := read(fields["tile_label"])
 		if err != nil {
 			return r, false, err
 		}
-		if n, ok := Number(t); ok {
-			r.TileCount = &n
+		if strings.Contains(label, "180") {
+			t, err := read(fields["tile_count"])
+			if err != nil {
+				return r, false, err
+			}
+			if n, ok := Number(t); ok {
+				r.TileCount = &n
+			}
 		}
 	}
 
@@ -197,4 +203,23 @@ func LogoShown(img image.Image, w, h int) bool {
 		}
 	}
 	return n*5 >= r.Dx()*r.Dy()
+}
+
+// TileShown reports whether the 180 tile is on screen: most of
+// layout.TileBar is its light blue.
+func TileShown(img image.Image, w, h int) bool {
+	r := layout.Scale(layout.TileBar, w, h).Intersect(img.Bounds())
+	if r.Empty() {
+		return false
+	}
+	n := 0
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
+			if c.B > 170 && c.G > 150 && int(c.B)-int(c.R) > 50 {
+				n++
+			}
+		}
+	}
+	return n*5 >= r.Dx()*r.Dy()*3
 }

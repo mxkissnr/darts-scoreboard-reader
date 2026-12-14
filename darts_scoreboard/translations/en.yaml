@@ -4,7 +4,7 @@ configuration:
     description: IP address of the Android TV device (port 5555 is added when missing). Network debugging must be on.
   interval_seconds:
     name: Capture interval
-    description: Seconds between two screen captures while a watched app is open.
+    description: Seconds between two screen captures while a watched app is open (0.2 to 10). With capture mode stream, 0.2 reports a throw about half a second after it shows on screen.
   capture_mode:
     name: Capture mode
     description: "screencap: one screenshot per frame (about 0.6 s, little CPU). stream: a continuous screen recording from the device, decoded here (frames are ready at once, costs about a quarter of a CPU core while a watched app is open)."
