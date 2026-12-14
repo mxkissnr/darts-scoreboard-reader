@@ -11,6 +11,9 @@ configuration:
   apps:
     name: Beobachtete Apps
     description: Paketnamen der Apps, aus denen das Scoreboard gelesen wird. Bei jeder anderen App pausiert die Aufnahme.
+  world_championship:
+    name: WM-Spielplan
+    description: Holt während der PDC-Weltmeisterschaft (Dezember bis Anfang Januar) alle 5 Minuten Spielplan und Ergebnisse von der englischen Wikipedia-Seite. Ergebnisse erscheinen dort meist wenige Minuten nach Spielende.
   debug_logging:
     name: Debug-Protokoll
     description: Jede Bildauswertung protokollieren.

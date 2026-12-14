@@ -18,6 +18,7 @@ One device, **Darts Scoreboard**, with:
 | `sensor.darts_scoreboard_p1_100s` / `_140s` | Visits of 100-139 / 140-179 in this match |
 | `sensor.darts_scoreboard_match_180s` | 180s of both players in this match |
 | `sensor.darts_scoreboard_last_visit` | Latest visit seen (checkouts included); attribute `player` |
+| `sensor.darts_scoreboard_wm_schedule` | Start of the next world championship session; attribute `sessions` holds the last session that started and the next ones (up to eight), each with its matches: players, score in sets, winner, legs of each set |
 | `sensor.darts_scoreboard_last_thrower` / `next_thrower` | Player whose score changed last / the other one |
 | `sensor.darts_scoreboard_phase` | `off` (no watched app in front), `playing`, `break` (scoreboard gone for over a minute during a match), `finished` (match won) |
 | `binary_sensor.darts_scoreboard_p1_on_finish` | Score can be checked out (170 or less, no bogey number) |
@@ -66,6 +67,8 @@ conditions:
 - Fields are read with tesseract. A value only counts after two identical readings in a row; legs, sets and 180s count from the first frame.
 - A 180 is a score drop of exactly 180, or the 180 graphic appearing when the drop itself was missed.
 - A checkout is a leg won; its value is the score the winner had left.
+
+- **World Championship schedule** (option `world_championship`, on by default): from December to 10 January the app reads the order of play and the results from the English Wikipedia page of the PDC World Darts Championship every five minutes (via Wikipedia's API, nothing else is contacted). Volunteers update that page, usually a few minutes after a match ends, so it has results but no live scores; the match on TV is live through the scoreboard sensors. Turn the option off to make no requests outside your network.
 
 The field positions fit the scoreboard graphic used at the 2027 world championship. Other tournaments may use a different graphic.
 

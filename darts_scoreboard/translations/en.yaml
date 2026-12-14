@@ -11,6 +11,9 @@ configuration:
   apps:
     name: Watched apps
     description: Package names of the apps to read the scoreboard from. Capture pauses while any other app is in front.
+  world_championship:
+    name: World Championship schedule
+    description: During the PDC World Championship (December to early January), fetches the schedule and results from the English Wikipedia page every 5 minutes. Results usually appear there a few minutes after a match ends.
   debug_logging:
     name: Debug logging
     description: Log every frame reading.

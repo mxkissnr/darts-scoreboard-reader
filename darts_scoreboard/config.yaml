@@ -25,6 +25,7 @@ options:
   capture_mode: screencap
   apps:
     - com.zattoo.player
+  world_championship: true
   debug_logging: false
 schema:
   shield_host: str
@@ -32,4 +33,5 @@ schema:
   capture_mode: list(screencap|stream)
   apps:
     - str
+  world_championship: bool
   debug_logging: bool

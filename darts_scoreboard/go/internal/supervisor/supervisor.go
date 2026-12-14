@@ -21,6 +21,9 @@ type Options struct {
 	// CaptureMode is "screencap" (a screenshot per frame) or "stream" (a
 	// continuous screen recording, decoded here).
 	CaptureMode string `json:"capture_mode"`
+	// WorldChampionship fetches the PDC World Championship schedule and
+	// results from Wikipedia during the tournament.
+	WorldChampionship bool `json:"world_championship"`
 }
 
 // LoadOptions reads /data/options.json written by the Supervisor.

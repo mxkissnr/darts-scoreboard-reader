@@ -18,11 +18,13 @@ import (
 
 // Topics.
 const (
-	Base         = "darts_scoreboard"
-	TopicStatus  = Base + "/status"
-	TopicState   = Base + "/state"
-	TopicEvent   = Base + "/event"
-	discoveryPfx = "homeassistant"
+	Base        = "darts_scoreboard"
+	TopicStatus = Base + "/status"
+	TopicState  = Base + "/state"
+	TopicEvent  = Base + "/event"
+	// TopicSchedule carries the world championship schedule.
+	TopicSchedule = Base + "/schedule"
+	discoveryPfx  = "homeassistant"
 )
 
 // Publisher holds the broker connection.
@@ -111,6 +113,12 @@ func entities() []entity {
 			"json_attributes_topic":    TopicState,
 			"json_attributes_template": "{{ {'player': value_json.last_visit_by} | tojson }}",
 		}},
+		entity{"sensor", "wm_schedule", "World Championship next session", "{{ value_json.next if value_json.next else 'None' }}", "mdi:calendar-star", map[string]any{
+			"state_topic":              TopicSchedule,
+			"device_class":             "timestamp",
+			"json_attributes_topic":    TopicSchedule,
+			"json_attributes_template": "{{ {'sessions': value_json.sessions, 'updated': value_json.updated, 'source': value_json.source} | tojson }}",
+		}},
 		entity{"binary_sensor", "overlay", "Scoreboard visible", "{{ 'ON' if value_json.overlay else 'OFF' }}", "mdi:scoreboard", nil},
 		entity{"event", "event", "Darts event", "", "mdi:bullseye", map[string]any{
 			"state_topic": TopicEvent,
@@ -197,6 +205,11 @@ func StatePayload(s game.State, overlay bool) []byte {
 // State publishes the state payload.
 func (p *Publisher) State(payload []byte) {
 	p.c.Publish(TopicState, 0, true, payload)
+}
+
+// Schedule publishes the world championship schedule (retained).
+func (p *Publisher) Schedule(payload []byte) {
+	p.c.Publish(TopicSchedule, 0, true, payload)
 }
 
 // Event publishes one event (not retained: an event happens once).
