@@ -2,6 +2,11 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.7.3
+
+- **Updates install in seconds: each release now ships ready-built images for amd64 and aarch64, so Home Assistant no longer builds the app on the device.**
+- **The app has its own icon and logo in Home Assistant.**
+
 ## 0.7.2
 
 - **The broadcaster's logo is checked every two seconds instead of four: the `advert` phase starts and ends about 2 to 4 seconds after the logo goes or returns.**
