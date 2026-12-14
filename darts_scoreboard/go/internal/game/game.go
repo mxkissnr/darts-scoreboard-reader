@@ -187,11 +187,33 @@ type Tracker struct {
 	// row without and with it.
 	logoSeen           bool
 	logoGone, logoBack int
+	// blockedCount is a set or leg count the rules rejected, per field
+	// key, with when it was first read; it is taken over without events
+	// after resyncAfter like a blocked score.
+	blockedCount map[string]blockedScore
+	// legsReset says a set was won and the legs have not gone back to 0
+	// yet: the board may show that only after a break or an advert.
+	legsReset [2]bool
 	// recapSince is when a new pair of players appeared; until the match
 	// shows a fresh start or recapWindow has passed, its game events are
 	// muted (see muteRecap).
 	recapSince time.Time
+	// saved is the match before the current pair of players.
+	saved savedMatch
 }
+
+// savedMatch is the match that was on before another pair of players
+// showed up, kept so that it goes on with its counts when it returns.
+type savedMatch struct {
+	pair       [2]string
+	s          State
+	legsPerSet int
+	behind     [2]int
+	at         time.Time
+}
+
+// resumeWithin is how long a match left for another one is kept.
+const resumeWithin = 30 * time.Minute
 
 // recapWindow is how long a match first seen part-way through stays muted.
 // A look back at earlier matches shows each one's scoreboard for a few
@@ -313,17 +335,30 @@ func (t *Tracker) update(r Reading) []Event {
 		if t.pair != ([2]string{}) && (s.Names[0] == t.pair[0] || s.Names[1] == t.pair[1]) {
 			t.pair = s.Names
 		} else {
+			prev := t.saved
 			if t.pair != ([2]string{}) {
+				t.saved = savedMatch{pair: t.pair, s: t.S, legsPerSet: t.legsPerSet, behind: t.behind, at: t.now()}
 				t.S = State{Names: s.Names, LastThrower: -1}
 				t.known = map[string]bool{}
 				t.lastLow = [2]int{}
 				t.legsPerSet = 3
 				t.legLast, t.chance, t.behind, t.rewound = -1, [2]string{}, [2]int{}, [2]int{}
+				t.blockedCount, t.legsReset = nil, [2]bool{}
 			}
 			t.pair = s.Names
-			t.recapSince = t.now()
 			s.Phase = PhasePlaying
-			ev = append(ev, Event{Type: EvStarted, Player: s.Names[0] + " vs " + s.Names[1]})
+			if prev.pair == s.Names && t.now().Sub(prev.at) < resumeWithin {
+				// Back from a look at another match: the match goes on
+				// with its counts. The scoreboard values are taken as they
+				// are (nothing is known), so the visits missed in between
+				// give no events.
+				t.S, t.legsPerSet, t.behind = prev.s, prev.legsPerSet, prev.behind
+				t.S.Phase = PhasePlaying
+				t.saved = savedMatch{}
+			} else {
+				t.recapSince = t.now()
+				ev = append(ev, Event{Type: EvStarted, Player: s.Names[0] + " vs " + s.Names[1]})
+			}
 		}
 	}
 
@@ -342,8 +377,15 @@ func (t *Tracker) update(r Reading) []Event {
 		read := setsOK[p]
 		setsOK[p] = setsOK[p] && sets[p] <= maxCount &&
 			(!t.known[k] || sets[p] == s.Sets[p] || sets[p] == s.Sets[p]+1)
+		if read && !setsOK[p] && t.resyncCount(k, sets[p]) {
+			s.Sets[p] = sets[p]
+			continue
+		}
 		t.Rejected = t.Rejected || read && !setsOK[p]
 		setWon[p] = setsOK[p] && t.known[k] && sets[p] == s.Sets[p]+1
+		if setWon[p] {
+			t.legsReset = [2]bool{true, true}
+		}
 		if setWon[p] {
 			t.lastSetWon = t.now()
 			// The deciding set can run past the usual count (two clear
@@ -361,10 +403,17 @@ func (t *Tracker) update(r Reading) []Event {
 		}
 		// Legs go back to 0 after a set, possibly a frame after the sets
 		// column changed.
-		reset := legs[p] == 0 && t.now().Sub(t.lastSetWon) < 30*time.Second
+		reset := legs[p] == 0 && (t.legsReset[p] || t.now().Sub(t.lastSetWon) < 30*time.Second)
 		read := legsOK[p]
 		legsOK[p] = legsOK[p] && legs[p] <= maxCount &&
 			(!t.known[k] || legs[p] == s.Legs[p] || legs[p] == s.Legs[p]+1 || reset)
+		if legsOK[p] && legs[p] == 0 {
+			t.legsReset[p] = false
+		}
+		if read && !legsOK[p] && t.resyncCount(k, legs[p]) {
+			s.Legs[p] = legs[p]
+			continue
+		}
 		t.Rejected = t.Rejected || read && !legsOK[p]
 		legWon[p] = setWon[p] || (legsOK[p] && t.known[k] && legs[p] == s.Legs[p]+1)
 	}
@@ -582,6 +631,28 @@ func (t *Tracker) firstVisit(p, score int) []Event {
 		ev = append(ev, Event{Type: Ev180, Player: s.Names[p], Value: s.Count180[p]})
 	}
 	return ev
+}
+
+// resyncCount reports whether a rejected count v has been read for
+// resyncAfter, so that it replaces the accepted one (an event missed while
+// the scoreboard was hidden, or a misread accepted once).
+func (t *Tracker) resyncCount(k string, v int) bool {
+	if v > maxCount {
+		return false
+	}
+	if t.blockedCount == nil {
+		t.blockedCount = map[string]blockedScore{}
+	}
+	b, ok := t.blockedCount[k]
+	if !ok || b.v != v {
+		t.blockedCount[k] = blockedScore{v, t.now()}
+		return false
+	}
+	if t.now().Sub(b.since) < resyncAfter {
+		return false
+	}
+	delete(t.blockedCount, k)
+	return true
 }
 
 func (t *Tracker) confirmNum(k string, v *int) (int, bool) {

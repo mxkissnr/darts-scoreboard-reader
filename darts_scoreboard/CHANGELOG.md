@@ -2,6 +2,12 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.8.1
+
+- **After a look back at another match, the live match goes on with its counts (180s, sets, statistics) instead of starting afresh.**
+- **Legs going back to 0 after a set are taken over even when the board shows that only after an advert; before, every leg reading was rejected until the next leg.**
+- **A set or leg count the rules reject is taken over after three seconds on screen, without events, like a score.**
+
 ## 0.8.0
 
 - **Scores, sets and legs are read in well under a millisecond: the app learns the digits of the scoreboard from tesseract while it runs and reads every number it knows without it (about 400 ms before). Events come out about half a second after the score shows, with capture mode `stream` and an interval of 0.2 seconds.**

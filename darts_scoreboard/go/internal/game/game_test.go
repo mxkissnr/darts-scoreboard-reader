@@ -865,3 +865,53 @@ func TestRecapIsMuted(t *testing.T) {
 		t.Fatalf("late-joined match still muted: %v", types(ev))
 	}
 }
+
+func TestLegsResetAfterLongBreak(t *testing.T) {
+	now := time.Date(2026, 12, 14, 19, 40, 0, 0, time.UTC)
+	tr := NewTracker()
+	tr.now = func() time.Time { return now }
+	feed(tr, frame(501, 501, 2, 2, 0, 0), frame(24, 300, 2, 2, 0, 0))
+	// Set won; the board keeps the old legs until after the advert.
+	feed(tr, frame(501, 501, 2, 2, 1, 0))
+	now = now.Add(3 * time.Minute)
+	feed(tr, frame(501, 501, 0, 0, 1, 0))
+	if tr.Rejected || tr.S.Legs != [2]int{} {
+		t.Fatalf("legs %v, rejected %v", tr.S.Legs, tr.Rejected)
+	}
+}
+
+func TestCountResync(t *testing.T) {
+	now := time.Date(2026, 12, 14, 19, 40, 0, 0, time.UTC)
+	tr := NewTracker()
+	tr.now = func() time.Time { return now }
+	feed(tr, frame(501, 501, 0, 0, 0, 0))
+	// Two legs missed while the scoreboard was hidden: a jump by two.
+	ev := feed(tr, frame(501, 501, 2, 0, 0, 0))
+	now = now.Add(4 * time.Second)
+	ev = append(ev, feed(tr, frame(501, 501, 2, 0, 0, 0))...)
+	if tr.S.Legs[0] != 2 || len(ev) != 0 {
+		t.Fatalf("legs %v, events %v", tr.S.Legs, types(ev))
+	}
+}
+
+func TestMatchResumesAfterRecap(t *testing.T) {
+	now := time.Date(2026, 12, 14, 19, 0, 0, 0, time.UTC)
+	tr := NewTracker()
+	tr.now = func() time.Time { return now }
+	feed(tr, frame(501, 501, 1, 0, 1, 0), frame(321, 501, 1, 0, 1, 0))
+	other := frame(84, 64, 2, 1, 2, 0)
+	other.Names = [2]string{"Clemens", "Cuming"}
+	feedAll(tr, other)
+	now = now.Add(time.Minute)
+	ev := feedAll(tr, frame(321, 441, 1, 0, 1, 0))
+	if slices.Contains(types(ev), EvStarted) || len(ev) != 0 {
+		t.Fatalf("resume gave %v", types(ev))
+	}
+	if tr.S.Count180 != [2]int{1, 0} || tr.S.Sets != [2]int{1, 0} {
+		t.Fatalf("180s %v, sets %v", tr.S.Count180, tr.S.Sets)
+	}
+	// Visits count again right away.
+	if ev := feedAll(tr, frame(221, 441, 1, 0, 1, 0)); !slices.Contains(types(ev), EvVisit) {
+		t.Fatalf("no visit after resume: %v", types(ev))
+	}
+}
