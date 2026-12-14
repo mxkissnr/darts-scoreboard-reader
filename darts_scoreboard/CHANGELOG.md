@@ -16,6 +16,7 @@ Versions below 1.0.0 are work in progress: entities, events and options can stil
 
 - **New sensor `wm_bracket`: the full world championship draw from the first round to the final, with seeds and scores, from the same Wikipedia page, and attribute `players` with each qualifier's country and PDC Order of Merit place (for the ranked qualifiers).**
 - **New binary sensor `wm_session`: on from ten minutes before a world championship session until all its matches have a result (at most six hours), so automations can follow the schedule.**
+
 ## 0.4.0
 
 - **New event `nine_darter`: a leg seen from 501 won in three visits.**
