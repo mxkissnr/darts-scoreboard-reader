@@ -166,6 +166,9 @@ type Tracker struct {
 	// says the leg was seen from 501, the condition for a nine-darter.
 	legVisits [2]int
 	fromStart [2]bool
+	// legPoints adds up the counted visits of the leg; with visits missed
+	// (scoreboard hidden, a drop of over 180) it falls short of 501.
+	legPoints [2]int
 	// legLast is the player whose score dropped last in this leg, -1 at
 	// the start of a leg or when both dropped in the same frame.
 	legLast int
@@ -359,7 +362,7 @@ func (t *Tracker) Update(r Reading) []Event {
 			}
 			s.visit(p, co)
 			t.legVisits[p]++
-			if t.fromStart[p] && t.legVisits[p] == 3 {
+			if t.fromStart[p] && t.legVisits[p] == 3 && t.legPoints[p]+co == 501 {
 				ev = append(ev, Event{Type: EvNineDarter, Player: s.Names[p], Value: co})
 			}
 			s.HighCheckout[p] = max(s.HighCheckout[p], co)
@@ -374,6 +377,7 @@ func (t *Tracker) Update(r Reading) []Event {
 		t.lastLow = [2]int{}
 		t.legVisits = [2]int{}
 		t.fromStart = [2]bool{}
+		t.legPoints = [2]int{}
 		t.legLast, t.chance, t.rewound = -1, [2]string{}, [2]int{}
 		if s.Phase != PhaseFinished {
 			ev = append(ev, t.nextLeg()...)
@@ -461,6 +465,7 @@ func (t *Tracker) Update(r Reading) []Event {
 			}
 			s.visit(p, visit)
 			t.legVisits[p]++
+			t.legPoints[p] += visit
 			visited[p] = true
 			ev = append(ev, Event{Type: EvVisit, Player: s.Names[p], Value: visit})
 		}
@@ -473,7 +478,7 @@ func (t *Tracker) Update(r Reading) []Event {
 			s.LastThrower = p
 		}
 		if score == 501 {
-			t.legVisits[p], t.fromStart[p] = 0, true
+			t.legVisits[p], t.fromStart[p], t.legPoints[p] = 0, true, 0
 		}
 		s.Scores[p] = score
 		t.known[k] = true
@@ -521,7 +526,7 @@ func (t *Tracker) firstVisit(p, score int) []Event {
 	v := 501 - score
 	s.visit(p, v)
 	t.blocked[p] = blockedScore{}
-	t.legVisits[p], t.fromStart[p] = 1, true
+	t.legVisits[p], t.fromStart[p], t.legPoints[p] = 1, true, v
 	s.Scores[p], s.LastThrower = score, p
 	t.known[key("score", p)] = true
 	if score >= 2 && score <= 170 {

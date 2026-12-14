@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.7.1
+
+- **A nine-darter now needs the three counted visits and the checkout to add up to 501; a leg with visits missed or misread was reported as one.**
+
 ## 0.7.0
 
 - **New phase `advert` with events `advert_started` / `advert_ended`: an advert break is told apart from other broadcast without the scoreboard by the broadcaster's logo (the cyan line of the Sport1 logo, checked every four seconds).**

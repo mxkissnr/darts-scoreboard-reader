@@ -427,6 +427,20 @@ func TestNineDarter(t *testing.T) {
 	if hasEvent(ev, EvNineDarter, "Anderson", 141) {
 		t.Fatalf("nine-darter after twelve darts: %+v", ev)
 	}
+	// Visits missed while the scoreboard was hidden (367 to 64 is more than
+	// one visit): three counted visits are no nine-darter.
+	tr = NewTracker()
+	ev = feedAll(tr,
+		frame(501, 501, 0, 0, 0, 0),
+		frame(367, 501, 0, 0, 0, 0),
+		frame(367, 401, 0, 0, 0, 0),
+		frame(64, 401, 0, 0, 0, 0),
+		frame(64, 355, 0, 0, 0, 0),
+		frame(501, 501, 1, 0, 0, 0),
+	)
+	if hasEvent(ev, EvNineDarter, "Anderson", 64) {
+		t.Fatalf("nine-darter with missed visits: %+v", ev)
+	}
 }
 
 func TestLegWonSaysSetAndMatch(t *testing.T) {
