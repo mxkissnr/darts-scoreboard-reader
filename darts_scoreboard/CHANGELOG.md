@@ -2,6 +2,12 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.1.5
+
+- **The checkout path of the player who is not throwing is read too: the app finds the path box itself instead of reading the broadcast next to it, so greyed-out paths and "Bull" are recognised.**
+- **Paths showing only the darts still to throw during a visit are accepted ("Bull" at 130 after two treble 20s).**
+- **A 180 counts from the first frame that shows it, about a second earlier.**
+
 ## 0.1.4
 
 - **Faster reactions: a won leg or set counts from the first frame that shows it (legs up by one and both scores back to the start value), the fields are read in parallel, and the interval counts from the start of each frame. Light effects come about one to two seconds earlier.**

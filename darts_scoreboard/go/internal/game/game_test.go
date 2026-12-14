@@ -53,11 +53,13 @@ func types(ev []Event) []string {
 func TestOneFrameIsNotEnough(t *testing.T) {
 	tr := NewTracker()
 	feed(tr, frame(501, 501, 0, 0, 0, 0))
-	if ev := tr.Update(frame(321, 501, 0, 0, 0, 0)); len(ev) != 0 {
+	// An ordinary visit needs two frames (a 180 does not, see
+	// Test180FromOneFrame).
+	if ev := tr.Update(frame(441, 501, 0, 0, 0, 0)); len(ev) != 0 {
 		t.Fatalf("single reading produced events: %v", ev)
 	}
-	if ev := tr.Update(frame(321, 501, 0, 0, 0, 0)); !reflect.DeepEqual(types(ev), []string{EvVisit, Ev180}) {
-		t.Fatalf("got %v, want a 180", ev)
+	if ev := tr.Update(frame(441, 501, 0, 0, 0, 0)); !reflect.DeepEqual(types(ev), []string{EvVisit}) {
+		t.Fatalf("got %v, want a visit", ev)
 	}
 }
 
@@ -326,5 +328,17 @@ func TestFinishKeptWhileGreyedOut(t *testing.T) {
 	feed(tr, frame(32, 401, 0, 0, 0, 0))
 	if tr.S.Finish[0] != "" {
 		t.Fatalf("finish %q after score change", tr.S.Finish[0])
+	}
+}
+
+func Test180FromOneFrame(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0))
+	ev := tr.Update(frame(321, 501, 0, 0, 0, 0))
+	if !reflect.DeepEqual(types(ev), []string{EvVisit, Ev180}) {
+		t.Fatalf("got %v", ev)
+	}
+	if ev := tr.Update(frame(321, 501, 0, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("second frame: %v", ev)
 	}
 }

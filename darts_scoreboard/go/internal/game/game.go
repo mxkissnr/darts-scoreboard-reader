@@ -237,6 +237,11 @@ func (t *Tracker) Update(r Reading) []Event {
 	for p := 0; p < 2; p++ {
 		k := key("score", p)
 		score, ok := t.confirmNum(k, r.Scores[p])
+		// A drop of exactly 180 counts from one frame: the number was read
+		// twice in that frame already, and the light effect should not wait.
+		if !ok && r.Scores[p] != nil && t.known[k] && s.Scores[p]-*r.Scores[p] == 180 {
+			score, ok = *r.Scores[p], true
+		}
 		// No visit leaves 1. A score only goes up when a new leg starts,
 		// and then to a start value (501, or 301/701/1001 in other formats).
 		if !ok || score == 1 || score > 1001 ||

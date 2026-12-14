@@ -17,7 +17,9 @@ func TestCheckout(t *testing.T) {
 		{"T20 T20 Bull", n(170), "T20 T20 BULL"},
 		{"T19 D20", n(97), "T19 D20"},
 		{"9", n(321), ""},           // dart counter alone
-		{"T20 D6", n(80), ""},       // does not add up
+		{"T20 D20", n(80), ""},      // more than the score
+		{"T20 D6", n(80), "T20 D6"}, // darts left mid-visit (8 thrown)
+		{"Bull", n(130), "BULL"},    // last dart after T20 T20
 		{"T20 D16", nil, "T20 D16"}, // score unknown: format check only
 		{"TT20", n(60), ""},
 	}

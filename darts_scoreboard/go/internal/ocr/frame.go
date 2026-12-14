@@ -3,12 +3,60 @@ package ocr
 import (
 	"context"
 	"image"
+	"image/color"
 	"strings"
 	"sync"
 
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
 )
+
+// finishBox finds the checkout path box at the right end of r. The box is a
+// flat grey panel (light text when the player is at the oche, grey text when
+// greyed out); its width depends on the path. Its top and bottom edges carry
+// no text, so the box ends, walking left, where those edges stop being flat
+// grey. An empty rectangle means no box.
+func finishBox(img image.Image, r image.Rectangle) image.Rectangle {
+	r = r.Intersect(img.Bounds())
+	edge := r.Dy() / 12
+	if edge < 2 {
+		edge = 2
+	}
+	panel := func(x int) bool {
+		n := 0
+		for i := 1; i <= edge; i++ {
+			for _, y := range []int{r.Min.Y + i, r.Max.Y - 1 - i} {
+				c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
+				hi := max(c.R, c.G, c.B)
+				lo := min(c.R, c.G, c.B)
+				l := Luma(c)
+				if hi-lo < 25 && l >= 25 && l <= 100 {
+					n++
+				}
+			}
+		}
+		return n*4 >= edge*2*3 // three quarters of the edge pixels
+	}
+	// The box ends a few pixels before the right edge of r.
+	x := r.Max.X - 1
+	for x > r.Max.X-1-r.Dx()/8 && !panel(x) {
+		x--
+	}
+	right := x + 1
+	miss := 0
+	for ; x >= r.Min.X && miss < 4; x-- {
+		if panel(x) {
+			miss = 0
+		} else {
+			miss++
+		}
+	}
+	left := x + miss + 1
+	if right-left < r.Dy() {
+		return image.Rectangle{}
+	}
+	return image.Rect(left, r.Min.Y, right, r.Max.Y)
+}
 
 // Overlay reports whether the scoreboard graphic is on screen: a light name
 // panel next to a dark number panel.
@@ -38,7 +86,15 @@ func meanLuma(img image.Image, r image.Rectangle) int {
 func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Reading, bool, error) {
 	r := game.Reading{}
 	read := func(f layout.Field) (string, error) {
-		return rd.Read(ctx, img, f, layout.Scale(f.R, w, h))
+		r := layout.Scale(f.R, w, h)
+		if f.Kind == layout.Finish {
+			// Only the path box itself: the broadcast shows through to its
+			// left and would set the threshold instead of the box.
+			if r = finishBox(img, r); r.Empty() {
+				return "", nil
+			}
+		}
+		return rd.Read(ctx, img, f, r)
 	}
 	fields := map[string]layout.Field{}
 	for _, f := range layout.Fields() {

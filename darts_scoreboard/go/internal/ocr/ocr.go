@@ -293,6 +293,14 @@ func Checkout(s string, score *int) string {
 			return path
 		}
 	}
+	// During a visit the box shows only the darts still to throw while the
+	// score updates at the end of the visit: "BULL" at 130 after T20 T20.
+	// Accepted when it starts with a dart (not a stray counter digit) and
+	// stays below the score.
+	if path := strings.Join(toks, " "); finishRe.MatchString(path) && strings.ContainsAny(toks[0][:1], "TDB") &&
+		score != nil && pathValue(toks) < *score {
+		return path
+	}
 	return ""
 }
 
