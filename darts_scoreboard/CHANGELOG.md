@@ -2,6 +2,11 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.4.0
+
+- **New event `nine_darter`: a leg seen from 501 won in three visits.**
+- **`leg_won` now says whether the same leg also won the set (value 1) or the match (value 2), so an automation can show only the biggest effect. The blueprint runs its leg actions only for legs that decide neither, and has new inputs for visits and nine-darters.**
+
 ## 0.3.1
 
 - **A score read wrongly at the start of a match no longer blocks the player's score until the next leg: when the screen shows a different score for three seconds, it is taken over (without a visit event).**

@@ -3,8 +3,9 @@ blueprint:
   description: >-
     Run your own actions for the events of the Darts Scoreboard app (180,
     checkout, high finish, leg, set, match, match start, breaks, set and match
-    darts). In every action the variables `player` (name) and `value` (180
-    count of the player, or the checkout score) are available.
+    darts, nine-darters, visits). In every action the variables `player`
+    (name) and `value` (the points of a visit, the 180 count of the player,
+    or the checkout score) are available.
   domain: automation
   author: mxkissnr
   source_url: https://github.com/mxkissnr/darts-scoreboard-reader/blob/main/blueprints/automation/darts_scoreboard_events.yaml
@@ -31,6 +32,11 @@ blueprint:
       name: Scoring
       icon: mdi:numeric
       input:
+        on_visit:
+          name: Visit (every score change, `value` is the points; 180s also run the 180 actions)
+          default: []
+          selector:
+            action: {}
         on_180:
           name: "180"
           default: []
@@ -51,7 +57,7 @@ blueprint:
       icon: mdi:trophy
       input:
         on_leg_won:
-          name: Leg won
+          name: Leg won (not when the same leg wins the set or match; those run their own actions)
           default: []
           selector:
             action: {}
@@ -62,6 +68,11 @@ blueprint:
             action: {}
         on_match_won:
           name: Match won
+          default: []
+          selector:
+            action: {}
+        on_nine_darter:
+          name: Nine-darter (also runs the leg, checkout and set actions that apply)
           default: []
           selector:
             action: {}
@@ -101,6 +112,12 @@ max: 10
 max_exceeded: silent
 
 triggers:
+  - trigger: event.received
+    id: "visit"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "visit"
   - trigger: event.received
     id: "180"
     target:
@@ -167,6 +184,12 @@ triggers:
       entity_id: !input event_entity
     options:
       event_type: "break_ended"
+  - trigger: event.received
+    id: "nine_darter"
+    target:
+      entity_id: !input event_entity
+    options:
+      event_type: "nine_darter"
 
 conditions: !input only_if
 
@@ -176,6 +199,10 @@ variables:
 
 actions:
   - choose:
+      - conditions:
+          - condition: trigger
+            id: "visit"
+        sequence: !input on_visit
       - conditions:
           - condition: trigger
             id: "180"
@@ -191,6 +218,8 @@ actions:
       - conditions:
           - condition: trigger
             id: "leg_won"
+          # 1 and 2: the leg also won the set or the match.
+          - "{{ value == 0 }}"
         sequence: !input on_leg_won
       - conditions:
           - condition: trigger
@@ -220,3 +249,7 @@ actions:
           - condition: trigger
             id: "break_ended"
         sequence: !input on_break_ended
+      - conditions:
+          - condition: trigger
+            id: "nine_darter"
+        sequence: !input on_nine_darter

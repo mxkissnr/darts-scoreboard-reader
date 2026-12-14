@@ -397,3 +397,54 @@ func TestWrongScoreIsReplaced(t *testing.T) {
 		t.Fatalf("visit after resync: %+v", ev)
 	}
 }
+
+func TestNineDarter(t *testing.T) {
+	tr := NewTracker()
+	ev := feedAll(tr,
+		frame(501, 501, 0, 0, 0, 0),
+		frame(321, 501, 0, 0, 0, 0), // 180
+		frame(321, 401, 0, 0, 0, 0),
+		frame(141, 401, 0, 0, 0, 0), // 180
+		frame(141, 301, 0, 0, 0, 0),
+		frame(501, 501, 1, 0, 0, 0), // 141 checkout
+	)
+	if !hasEvent(ev, EvNineDarter, "Anderson", 141) {
+		t.Fatalf("no nine-darter in %+v", ev)
+	}
+	// Twelve darts are no nine-darter.
+	tr = NewTracker()
+	ev = feedAll(tr,
+		frame(501, 501, 0, 0, 0, 0),
+		frame(401, 501, 0, 0, 0, 0),
+		frame(401, 401, 0, 0, 0, 0),
+		frame(221, 401, 0, 0, 0, 0),
+		frame(221, 301, 0, 0, 0, 0),
+		frame(141, 301, 0, 0, 0, 0),
+		frame(141, 201, 0, 0, 0, 0),
+		frame(501, 501, 1, 0, 0, 0),
+	)
+	if hasEvent(ev, EvNineDarter, "Anderson", 141) {
+		t.Fatalf("nine-darter after twelve darts: %+v", ev)
+	}
+}
+
+func TestLegWonSaysSetAndMatch(t *testing.T) {
+	tr := NewTracker()
+	ev := feedAll(tr,
+		frame(501, 501, 2, 0, 0, 0),
+		frame(40, 501, 2, 0, 0, 0),
+		frame(501, 501, 0, 0, 1, 0),
+	)
+	if !hasEvent(ev, EvLegWon, "Anderson", LegSet) {
+		t.Fatalf("leg_won without set mark: %+v", ev)
+	}
+}
+
+func hasEvent(ev []Event, typ, player string, value int) bool {
+	for _, e := range ev {
+		if e.Type == typ && e.Player == player && e.Value == value {
+			return true
+		}
+	}
+	return false
+}

@@ -96,11 +96,20 @@ const (
 	EvStarted    = "match_started"
 	EvBreak      = "break_started"
 	EvBreakEnd   = "break_ended"
+	EvNineDarter = "nine_darter"
 )
 
 // EventTypes lists every type, for the Home Assistant event entity.
 var EventTypes = []string{Ev180, EvCheckout, EvHighFinish, EvLegWon, EvSetWon, EvMatchWon,
-	EvVisit, EvSetDart, EvMatchDart, EvStarted, EvBreak, EvBreakEnd}
+	EvVisit, EvSetDart, EvMatchDart, EvStarted, EvBreak, EvBreakEnd, EvNineDarter}
+
+// Values of a leg_won event: whether the leg also decided the set or match,
+// so an automation can show only the biggest effect.
+const (
+	LegOnly  = 0
+	LegSet   = 1
+	LegMatch = 2
+)
 
 // Tracker accepts a value only after it was read in two frames in a row,
 // then compares accepted values to find events.
@@ -124,6 +133,10 @@ type Tracker struct {
 	// blocked counts how long a score has been read that the rules reject
 	// (a rise within a leg), per player.
 	blocked [2]blockedScore
+	// legVisits counts each player's visits in the current leg; fromStart
+	// says the leg was seen from 501, the condition for a nine-darter.
+	legVisits [2]int
+	fromStart [2]bool
 }
 
 type blockedScore struct {
@@ -239,8 +252,10 @@ func (t *Tracker) Update(r Reading) []Event {
 			(!t.known[k] || legs[p] == s.Legs[p] || legs[p] == s.Legs[p]+1 || reset)
 		legWon[p] = setWon[p] || (legsOK[p] && t.known[k] && legs[p] == s.Legs[p]+1)
 	}
+	var decided [2]int
 	for p := 0; p < 2; p++ {
 		if setWon[p] {
+			decided[p] = LegSet
 			ev = append(ev, Event{Type: EvSetWon, Player: s.Names[p], Value: sets[p]})
 		}
 		// Match format from the header ("First to 3"): sets when the board
@@ -248,6 +263,7 @@ func (t *Tracker) Update(r Reading) []Event {
 		won := s.FirstTo > 0 && ((t.known[key("sets", p)] && setWon[p] && sets[p] == s.FirstTo) ||
 			(!t.known[key("sets", p)] && !setsOK[p] && legWon[p] && legs[p] == s.FirstTo))
 		if won {
+			decided[p] = LegMatch
 			ev = append(ev, Event{Type: EvMatchWon, Player: s.Names[p], Value: s.FirstTo})
 			s.Phase = PhaseFinished
 		}
@@ -266,16 +282,22 @@ func (t *Tracker) Update(r Reading) []Event {
 		}
 		if co := t.lastLow[p]; co > 0 && !noCheckout[co] {
 			s.visit(p, co)
+			t.legVisits[p]++
+			if t.fromStart[p] && t.legVisits[p] == 3 {
+				ev = append(ev, Event{Type: EvNineDarter, Player: s.Names[p], Value: co})
+			}
 			s.HighCheckout[p] = max(s.HighCheckout[p], co)
 			ev = append(ev, Event{Type: EvCheckout, Player: s.Names[p], Value: co})
 			if co >= 100 {
 				ev = append(ev, Event{Type: EvHighFinish, Player: s.Names[p], Value: co})
 			}
 		}
-		ev = append(ev, Event{Type: EvLegWon, Player: s.Names[p]})
+		ev = append(ev, Event{Type: EvLegWon, Player: s.Names[p], Value: decided[p]})
 	}
 	if legWon[0] || legWon[1] {
 		t.lastLow = [2]int{}
+		t.legVisits = [2]int{}
+		t.fromStart = [2]bool{}
 	}
 
 	for p := 0; p < 2; p++ {
@@ -309,6 +331,7 @@ func (t *Tracker) Update(r Reading) []Event {
 		t.blocked[p] = blockedScore{}
 		if visit := s.Scores[p] - score; t.known[k] && !legWon[0] && !legWon[1] && visit > 0 && visit <= 180 {
 			s.visit(p, visit)
+			t.legVisits[p]++
 			ev = append(ev, Event{Type: EvVisit, Player: s.Names[p], Value: visit})
 		}
 		if t.known[k] && !legWon[0] && !legWon[1] && s.Scores[p]-score == 180 {
@@ -318,6 +341,9 @@ func (t *Tracker) Update(r Reading) []Event {
 		}
 		if t.known[k] && score < s.Scores[p] {
 			s.LastThrower = p
+		}
+		if score == 501 {
+			t.legVisits[p], t.fromStart[p] = 0, true
 		}
 		s.Scores[p] = score
 		t.known[k] = true
