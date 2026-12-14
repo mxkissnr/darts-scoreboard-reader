@@ -141,9 +141,25 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	var firstErr error
+	// The score of the previous frame says whether the path is known.
+	rd.mu.Lock()
+	memo := rd.finish
+	rd.mu.Unlock()
+	prev := [2]int{-1, -1}
+	for p, pl := range []string{"p1", "p2"} {
+		if c, ok := rd.cached(pl + "_score"); ok {
+			if n, ok := Number(c); ok {
+				prev[p] = n
+			}
+		}
+	}
 	for p, pl := range []string{"p1", "p2"} {
 		vals[p] = map[string]string{}
 		for _, k := range keys {
+			if k == "finish" && memo[p].agreed && memo[p].score == prev[p] {
+				vals[p][k] = memo[p].text
+				continue
+			}
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -160,6 +176,17 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 	wg.Wait()
 	if firstErr != nil {
 		return r, true, firstErr
+	}
+	for p := range vals {
+		n, ok := Number(vals[p]["score"])
+		if !ok || memo[p].agreed && memo[p].score == prev[p] {
+			continue
+		}
+		m := finishMemo{score: n, text: vals[p]["finish"]}
+		m.agreed = memo[p].score == n && memo[p].text == m.text
+		rd.mu.Lock()
+		rd.finish[p] = m
+		rd.mu.Unlock()
 	}
 	for p := range vals {
 		vals := vals[p]

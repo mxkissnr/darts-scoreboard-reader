@@ -43,6 +43,16 @@ type Reader struct {
 	// digits holds the learned digit patterns per kind of number field,
 	// shared by both players ("score", "sets", ...).
 	digits map[string]*glyphs
+	// finish is each player's checkout path for a score, once two readings
+	// agreed; the path only changes with the score, and its greyed-out box
+	// differs from frame to frame, so it went to tesseract every time.
+	finish [2]finishMemo
+}
+
+type finishMemo struct {
+	score  int
+	text   string
+	agreed bool
 }
 
 type cached struct {
@@ -54,6 +64,14 @@ type cached struct {
 // NewReader returns a Reader with an empty cache.
 func NewReader() *Reader {
 	return &Reader{cache: map[string]cached{}, digits: map[string]*glyphs{}}
+}
+
+// cached returns the last text read for a field.
+func (rd *Reader) cached(name string) (string, bool) {
+	rd.mu.Lock()
+	defer rd.mu.Unlock()
+	c, ok := rd.cache[name]
+	return c.text, ok
 }
 
 // patterns returns the digit patterns for a field.

@@ -175,11 +175,15 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		debug = newDebugCapture(debugDir)
 	}
 	var (
-		w, h        int
-		connected   bool
-		active      bool
-		lastFocus   time.Time
-		lastLogo    time.Time
+		w, h      int
+		connected bool
+		active    bool
+		lastFocus time.Time
+		lastLogo  time.Time
+		// logo carries the result of a logo check, which runs beside the
+		// frames: its own screenshot takes about 250 ms.
+		logo        = make(chan bool, 1)
+		logoBusy    atomic.Bool
 		lastPayload []byte
 		lastErr     string
 		// stream is the running screen recording in capture mode
@@ -280,15 +284,26 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 				logErr("ocr", err)
 				break
 			}
-			if time.Since(lastLogo) >= logoEvery {
+			select {
+			case shown := <-logo:
+				reading.Logo = &shown
+			default:
+			}
+			if time.Since(lastLogo) >= logoEvery && logoBusy.CompareAndSwap(false, true) {
 				lastLogo = time.Now()
 				lb := layout.Scale(layout.LogoBar, w, h)
-				if li, err := dev.Band(ctx, lb.Min.Y, lb.Max.Y); err != nil {
-					slog.Debug("logo check", "err", err)
-				} else {
-					shown := ocr.LogoShown(li, w, h)
-					reading.Logo = &shown
-				}
+				go func(w, h int) {
+					defer logoBusy.Store(false)
+					li, err := dev.Band(ctx, lb.Min.Y, lb.Max.Y)
+					if err != nil {
+						slog.Debug("logo check", "err", err)
+						return
+					}
+					select {
+					case logo <- ocr.LogoShown(li, w, h):
+					default: // an older result is still waiting
+					}
+				}(w, h)
 			}
 			if known := roster.Load(); known != nil {
 				for p := range reading.Names {

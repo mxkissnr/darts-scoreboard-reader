@@ -2,6 +2,11 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.8.2
+
+- **Frames no longer wait for the logo check: its own screenshot (about 250 ms every two seconds) runs beside them.**
+- **The checkout path is read only until two readings agree for a score; its greyed-out box went to tesseract in every frame, about 200 ms each while a player was on a finish.**
+
 ## 0.8.1
 
 - **After a look back at another match, the live match goes on with its counts (180s, sets, statistics) instead of starting afresh.**
