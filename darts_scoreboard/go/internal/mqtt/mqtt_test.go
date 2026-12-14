@@ -19,17 +19,17 @@ func TestStatePayloadMatchesTemplates(t *testing.T) {
 		t.Fatalf("payload %v", got)
 	}
 	p1 := got["p1"].(map[string]any)
-	for _, k := range []string{"name", "score", "sets", "legs", "finish", "count_180", "on_finish"} {
+	for _, k := range []string{"name", "score", "sets", "legs", "finish", "count_180", "on_finish", "average", "high_checkout", "count_100", "count_140"} {
 		if _, ok := p1[k]; !ok {
 			t.Errorf("p1.%s missing", k)
 		}
 	}
-	for _, k := range []string{"overlay", "last_thrower", "match_180s"} {
+	for _, k := range []string{"overlay", "last_thrower", "match_180s", "last_visit", "last_visit_by"} {
 		if _, ok := got[k]; !ok {
 			t.Errorf("%s missing", k)
 		}
 	}
-	if n := len(entities()); n != 2*7+6 { // per player + thrower x2, phase, match 180s, overlay, event
+	if n := len(entities()); n != 2*11+7 { // per player + thrower x2, phase, match 180s, last visit, overlay, event
 		t.Errorf("%d entities", n)
 	}
 }

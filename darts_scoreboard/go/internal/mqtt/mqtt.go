@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	paho "github.com/eclipse/paho.mqtt.golang"
@@ -92,6 +93,10 @@ func entities() []entity {
 			entity{"sensor", pl + "_finish", n + " checkout path", "{{ value_json." + pl + ".finish }}", "mdi:target", nil},
 			entity{"sensor", pl + "_180s", n + " 180s", "{{ value_json." + pl + ".count_180 }}", "mdi:numeric-1-circle", nil},
 			entity{"binary_sensor", pl + "_on_finish", n + " on a finish", "{{ 'ON' if value_json." + pl + ".on_finish else 'OFF' }}", "mdi:target-variant", nil},
+			entity{"sensor", pl + "_average", n + " average", "{{ value_json." + pl + ".average }}", "mdi:chart-line", map[string]any{"state_class": "measurement"}},
+			entity{"sensor", pl + "_high_checkout", n + " highest checkout", "{{ value_json." + pl + ".high_checkout }}", "mdi:trophy-variant", nil},
+			entity{"sensor", pl + "_100s", n + " 100+ visits", "{{ value_json." + pl + ".count_100 }}", "mdi:numeric", nil},
+			entity{"sensor", pl + "_140s", n + " 140+ visits", "{{ value_json." + pl + ".count_140 }}", "mdi:numeric", nil},
 		)
 	}
 	e = append(e,
@@ -102,6 +107,10 @@ func entities() []entity {
 			"options":      game.Phases,
 		}},
 		entity{"sensor", "match_180s", "Match 180s", "{{ value_json.match_180s }}", "mdi:numeric", nil},
+		entity{"sensor", "last_visit", "Last visit", "{{ value_json.last_visit }}", "mdi:counter", map[string]any{
+			"json_attributes_topic":    TopicState,
+			"json_attributes_template": "{{ {'player': value_json.last_visit_by} | tojson }}",
+		}},
 		entity{"binary_sensor", "overlay", "Scoreboard visible", "{{ 'ON' if value_json.overlay else 'OFF' }}", "mdi:scoreboard", nil},
 		entity{"event", "event", "Darts event", "", "mdi:bullseye", map[string]any{
 			"state_topic": TopicEvent,
@@ -139,13 +148,17 @@ func (p *Publisher) announce(c paho.Client) {
 }
 
 type playerJSON struct {
-	Name     string `json:"name"`
-	Score    int    `json:"score"`
-	Sets     int    `json:"sets"`
-	Legs     int    `json:"legs"`
-	Finish   string `json:"finish"`
-	Count180 int    `json:"count_180"`
-	OnFinish bool   `json:"on_finish"`
+	Name         string  `json:"name"`
+	Score        int     `json:"score"`
+	Sets         int     `json:"sets"`
+	Legs         int     `json:"legs"`
+	Finish       string  `json:"finish"`
+	Count180     int     `json:"count_180"`
+	OnFinish     bool    `json:"on_finish"`
+	Average      float64 `json:"average"`
+	HighCheckout int     `json:"high_checkout"`
+	Count100     int     `json:"count_100"`
+	Count140     int     `json:"count_140"`
 }
 
 type stateJSON struct {
@@ -156,13 +169,16 @@ type stateJSON struct {
 	Match180s   int        `json:"match_180s"`
 	NextThrower string     `json:"next_thrower"`
 	Phase       string     `json:"phase"`
+	LastVisit   int        `json:"last_visit"`
+	LastVisitBy string     `json:"last_visit_by"`
 }
 
 // StatePayload renders the state topic. It is retained so a Home Assistant
 // restart sees the last values.
 func StatePayload(s game.State, overlay bool) []byte {
 	pl := func(i int) playerJSON {
-		return playerJSON{s.Names[i], s.Scores[i], s.Sets[i], s.Legs[i], s.Finish[i], s.Count180[i], s.OnFinish[i]}
+		return playerJSON{s.Names[i], s.Scores[i], s.Sets[i], s.Legs[i], s.Finish[i], s.Count180[i], s.OnFinish[i],
+			math.Round(s.Average(i)*10) / 10, s.HighCheckout[i], s.Count100[i], s.Count140[i]}
 	}
 	thrower := ""
 	if s.LastThrower >= 0 {
@@ -172,7 +188,9 @@ func StatePayload(s game.State, overlay bool) []byte {
 	if n := s.NextThrower(); n >= 0 {
 		next = s.Names[n]
 	}
-	b, _ := json.Marshal(stateJSON{overlay, pl(0), pl(1), thrower, s.TileCount, next, s.Phase})
+	// Match 180s counts the 180s seen; the tile's own number is unreliable.
+	b, _ := json.Marshal(stateJSON{overlay, pl(0), pl(1), thrower, s.Count180[0] + s.Count180[1], next, s.Phase,
+		s.LastVisit, s.LastVisitBy})
 	return b
 }
 

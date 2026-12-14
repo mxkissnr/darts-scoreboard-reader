@@ -342,3 +342,26 @@ func Test180FromOneFrame(t *testing.T) {
 		t.Fatalf("second frame: %v", ev)
 	}
 }
+
+func TestStatistics(t *testing.T) {
+	tr := NewTracker()
+	feed(tr,
+		frame(501, 501, 0, 0, 0, 0),
+		frame(361, 501, 0, 0, 0, 0), // 140
+		frame(361, 401, 0, 0, 0, 0), // 100
+		frame(181, 401, 0, 0, 0, 0), // 180
+		frame(181, 341, 0, 0, 0, 0),
+		frame(81, 341, 0, 0, 0, 0),  // 100
+		frame(501, 501, 1, 0, 0, 0), // checkout 81
+	)
+	s := tr.S
+	if s.Visits[0] != 4 || s.Points[0] != 501 || s.Count140[0] != 1 || s.Count100[0] != 1 || s.HighCheckout[0] != 81 {
+		t.Fatalf("stats %+v", s)
+	}
+	if a := s.Average(0); a != 125.25 {
+		t.Fatalf("average %v", a)
+	}
+	if s.LastVisit != 81 || s.LastVisitBy != "Anderson" {
+		t.Fatalf("last visit %d by %q", s.LastVisit, s.LastVisitBy)
+	}
+}

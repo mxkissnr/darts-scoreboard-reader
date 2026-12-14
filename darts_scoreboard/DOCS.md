@@ -13,6 +13,11 @@ One device, **Darts Scoreboard**, with:
 | `sensor.darts_scoreboard_p1_sets`, `_legs` | Sets and legs |
 | `sensor.darts_scoreboard_p1_finish` | Checkout path shown on screen, e.g. `T20 D6` |
 | `sensor.darts_scoreboard_p1_180s` | 180s in this match |
+| `sensor.darts_scoreboard_p1_average` | Three-dart average in this match, from the visits seen on screen (busts and visits of 0 do not change the score and are missed, so it reads slightly high) |
+| `sensor.darts_scoreboard_p1_high_checkout` | Highest checkout in this match |
+| `sensor.darts_scoreboard_p1_100s` / `_140s` | Visits of 100-139 / 140-179 in this match |
+| `sensor.darts_scoreboard_match_180s` | 180s of both players in this match |
+| `sensor.darts_scoreboard_last_visit` | Latest visit seen (checkouts included); attribute `player` |
 | `sensor.darts_scoreboard_last_thrower` / `next_thrower` | Player whose score changed last / the other one |
 | `sensor.darts_scoreboard_phase` | `off` (no watched app in front), `playing`, `break` (scoreboard gone for over a minute during a match), `finished` (match won) |
 | `binary_sensor.darts_scoreboard_p1_on_finish` | Score can be checked out (170 or less, no bogey number) |

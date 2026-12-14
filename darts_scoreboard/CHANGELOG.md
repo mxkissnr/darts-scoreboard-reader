@@ -2,6 +2,11 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.2.0
+
+- **Match statistics per player: three-dart average, highest checkout and the number of 100+ and 140+ visits, plus the last visit and who threw it.**
+- **Match 180s now counts the 180s of both players instead of the number on the 180 graphic, which was unreliable.**
+
 ## 0.1.5
 
 - **The checkout path of the player who is not throwing is read too: the app finds the path box itself instead of reading the broadcast next to it, so greyed-out paths and "Bull" are recognised.**

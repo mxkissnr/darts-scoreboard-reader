@@ -37,6 +37,34 @@ type State struct {
 	Phase string
 	// OnFinish is true while a player's score can be checked out.
 	OnFinish [2]bool
+	// Match statistics from the visits seen on screen. Visits that leave
+	// the score unchanged (busts, no score) are not visible, so the
+	// average is slightly high.
+	Points, Visits, HighCheckout, Count100, Count140 [2]int
+	// LastVisit is the latest visit seen, by LastVisitBy.
+	LastVisit   int
+	LastVisitBy string
+}
+
+// Average is the three-dart average of player p, 0 before a visit.
+func (s State) Average(p int) float64 {
+	if s.Visits[p] == 0 {
+		return 0
+	}
+	return float64(s.Points[p]) / float64(s.Visits[p])
+}
+
+// visit adds one visit of player p to the statistics.
+func (s *State) visit(p, v int) {
+	s.Points[p] += v
+	s.Visits[p]++
+	switch {
+	case v >= 140 && v < 180:
+		s.Count140[p]++
+	case v >= 100 && v < 140:
+		s.Count100[p]++
+	}
+	s.LastVisit, s.LastVisitBy = v, s.Names[p]
 }
 
 // NextThrower is the player expected at the oche, -1 when unknown.
@@ -223,6 +251,8 @@ func (t *Tracker) Update(r Reading) []Event {
 			continue
 		}
 		if co := t.lastLow[p]; co > 0 && !noCheckout[co] {
+			s.visit(p, co)
+			s.HighCheckout[p] = max(s.HighCheckout[p], co)
 			ev = append(ev, Event{Type: EvCheckout, Player: s.Names[p], Value: co})
 			if co >= 100 {
 				ev = append(ev, Event{Type: EvHighFinish, Player: s.Names[p], Value: co})
@@ -249,6 +279,7 @@ func (t *Tracker) Update(r Reading) []Event {
 			continue
 		}
 		if visit := s.Scores[p] - score; t.known[k] && !legWon[0] && !legWon[1] && visit > 0 && visit <= 180 {
+			s.visit(p, visit)
 			ev = append(ev, Event{Type: EvVisit, Player: s.Names[p], Value: visit})
 		}
 		if t.known[k] && !legWon[0] && !legWon[1] && s.Scores[p]-score == 180 {
