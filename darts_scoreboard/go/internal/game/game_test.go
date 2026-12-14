@@ -661,3 +661,45 @@ func TestBreakNeedsTwoFrames(t *testing.T) {
 		t.Fatalf("got %v", ev)
 	}
 }
+
+func TestLostDigitIsNoScore(t *testing.T) {
+	tr := NewTracker()
+	clock := time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
+	feed(tr, frame(501, 501, 2, 0, 0, 0), frame(310, 501, 2, 0, 0, 0))
+	// 310 read as 30 for two frames: a drop of 280 is no visit.
+	if ev := feed(tr, frame(30, 501, 2, 0, 0, 0)); len(ev) != 0 || tr.S.Scores[0] != 310 {
+		t.Fatalf("got %v, score %d", ev, tr.S.Scores[0])
+	}
+	// The same reading staying on screen is taken over.
+	clock = clock.Add(4 * time.Second)
+	if ev := feed(tr, frame(30, 501, 2, 0, 0, 0)); tr.S.Scores[0] != 30 {
+		t.Fatalf("got %v, score %d", ev, tr.S.Scores[0])
+	}
+	if !lostDigit(310, 30) || !lostDigit(117, 17) || lostDigit(501, 40) || lostDigit(310, 210) {
+		t.Fatal("lostDigit")
+	}
+}
+
+func TestPartialPathOnlyAtTheOche(t *testing.T) {
+	tr := NewTracker()
+	r := frame(501, 501, 0, 0, 0, 0)
+	feed(tr, r, frame(87, 501, 0, 0, 0, 0)) // Anderson threw last
+	// Anderson waits: "T7 D18" (57) at 87 is a misread.
+	w := frame(87, 501, 0, 0, 0, 0)
+	w.Finish[0], w.FinishPartial[0] = "T7 D18", true
+	feed(tr, w)
+	if tr.S.Finish[0] != "" {
+		t.Fatalf("finish %q", tr.S.Finish[0])
+	}
+	// Van der Velde at the oche: a partial path is the darts left.
+	v := frame(87, 100, 0, 0, 0, 0)
+	feed(tr, v)
+	feed(tr, frame(87, 401, 0, 0, 0, 0))
+	o := frame(87, 401, 0, 0, 0, 0)
+	o.Finish[0], o.FinishPartial[0] = "D16", true
+	feed(tr, o)
+	if tr.S.Finish[0] != "D16" {
+		t.Fatalf("finish %q", tr.S.Finish[0])
+	}
+}

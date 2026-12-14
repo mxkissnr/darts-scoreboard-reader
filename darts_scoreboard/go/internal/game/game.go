@@ -11,14 +11,17 @@ import (
 // Reading is what one frame showed. A field that could not be read is nil
 // (numbers) or "" (text).
 type Reading struct {
-	Names     [2]string
-	Sets      [2]*int
-	Legs      [2]*int
-	Scores    [2]*int
-	Finish    [2]string
-	TileCount *int // the "Match 180s" tile, nil when not shown
-	Header    string
-	Overlay   bool // the scoreboard graphic was on screen
+	Names  [2]string
+	Sets   [2]*int
+	Legs   [2]*int
+	Scores [2]*int
+	Finish [2]string
+	// FinishPartial marks a path that does not add up to the score: the
+	// darts still to throw during a visit, or a misread.
+	FinishPartial [2]bool
+	TileCount     *int // the "Match 180s" tile, nil when not shown
+	Header        string
+	Overlay       bool // the scoreboard graphic was on screen
 }
 
 // State is the accepted match state.
@@ -226,6 +229,11 @@ func (t *Tracker) Update(r Reading) []Event {
 		// reads as nothing; the path stays valid as long as the score has
 		// not changed.
 		fin := r.Finish[p]
+		// Only the player at the oche can have a partial path; for the
+		// other one it is a misread (a lost "1": "T7 D18" at 87).
+		if r.FinishPartial[p] && s.NextThrower() >= 0 && p != s.NextThrower() {
+			fin = ""
+		}
 		if fin == "" && s.Finish[p] != "" && (r.Scores[p] == nil || *r.Scores[p] == s.Scores[p]) {
 			fin = s.Finish[p]
 		}
@@ -374,7 +382,13 @@ func (t *Tracker) Update(r Reading) []Event {
 			visited[p] = true
 			continue
 		}
-		if t.known[k] && score > s.Scores[p] && !startScores[score] {
+		// A score only rises when a leg starts. A drop of more than 180
+		// that is the old score with one digit lost (310 read as 30: the
+		// thin "1" goes missing) is a misread too. Both are taken over only
+		// after staying on screen for resyncAfter.
+		jump := score > s.Scores[p] && !startScores[score] ||
+			s.Scores[p]-score > 180 && lostDigit(s.Scores[p], score)
+		if t.known[k] && jump {
 			b := &t.blocked[p]
 			if b.v != score {
 				*b = blockedScore{score, t.now()}
@@ -388,6 +402,9 @@ func (t *Tracker) Update(r Reading) []Event {
 			// was wrong, so no visit can be derived from it.
 			*b = blockedScore{}
 			s.Scores[p] = score
+			if score >= 2 && score <= 170 {
+				t.lastLow[p] = score
+			}
 			continue
 		}
 		t.blocked[p] = blockedScore{}
@@ -495,6 +512,20 @@ func (t *Tracker) legEnded(r Reading, v *int, k string, cur int) bool {
 	start := *r.Scores[0]
 	return start == *r.Scores[1] && startScores[start] &&
 		(s.Scores[0] != start || s.Scores[1] != start)
+}
+
+// lostDigit says whether b is a with exactly one digit left out.
+func lostDigit(a, b int) bool {
+	as, bs := strconv.Itoa(a), strconv.Itoa(b)
+	if len(as) != len(bs)+1 {
+		return false
+	}
+	for i := range as {
+		if as[:i]+as[i+1:] == bs {
+			return true
+		}
+	}
+	return false
 }
 
 func key(f string, p int) string { return f + strconv.Itoa(p) }

@@ -156,6 +156,7 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		r.Legs[p] = num(vals["legs"])
 		r.Scores[p] = num(vals["score"])
 		r.Finish[p] = Checkout(vals["finish"], r.Scores[p])
+		r.FinishPartial[p] = r.Finish[p] != "" && r.Scores[p] != nil && pathValue(strings.Fields(r.Finish[p])) != *r.Scores[p]
 	}
 	r.Overlay = true
 	if r.Names[0] == "" && r.Names[1] == "" {

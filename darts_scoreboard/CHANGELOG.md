@@ -2,6 +2,12 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.6.2
+
+- **A score read with one digit lost (310 read as 30) no longer counts; it caused a false set dart.**
+- **For the player who is not throwing, a checkout path must add up to the score; a misread one ("T7 D18" at 87) is ignored and the last valid path stays.**
+- **German translations for the options `favorites` and `debug_capture`.**
+
 ## 0.6.1
 
 - **The checkout path of the player who is not throwing is read again: the greyed-out box has a brightness gradient that hid the text from the reader.**
