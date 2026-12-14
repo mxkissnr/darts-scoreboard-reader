@@ -1,3 +1,5 @@
+<p align="center"><img src="darts_scoreboard/logo.png" alt="Darts Scoreboard" width="250"></p>
+
 # darts-scoreboard-reader
 
 > **Work in progress.** This app is experimental: field positions fit one scoreboard graphic, readings can be wrong, and entities and events may still change without notice.
