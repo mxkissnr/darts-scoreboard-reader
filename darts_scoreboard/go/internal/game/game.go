@@ -145,6 +145,8 @@ type Tracker struct {
 	// legsPerSet is learned from the first set won; 3 until then.
 	legsPerSet  int
 	lastOverlay time.Time
+	// overlayRun counts the frames in a row that showed the scoreboard.
+	overlayRun int
 	// blocked counts how long a score has been read that the rules reject
 	// (a rise within a leg), per player.
 	blocked [2]blockedScore
@@ -365,6 +367,13 @@ func (t *Tracker) Update(r Reading) []Event {
 			t.Rejected = t.Rejected || ok
 			continue
 		}
+		if t.known[k] && (legWon[0] || legWon[1]) && score > s.Scores[p] && score < 501 && 501-score <= 180 {
+			// The scoreboard came back after the leg ended with the first
+			// visit of the next leg already on it.
+			ev = append(ev, t.firstVisit(p, score)...)
+			visited[p] = true
+			continue
+		}
 		if t.known[k] && score > s.Scores[p] && !startScores[score] {
 			b := &t.blocked[p]
 			if b.v != score {
@@ -438,6 +447,29 @@ func (t *Tracker) Update(r Reading) []Event {
 	}
 	ev = append(ev, t.finishes()...)
 	return append(ev, t.phase(r)...)
+}
+
+// firstVisit takes over a score below 501 seen in the frame that showed a
+// leg end: the first visit of the new leg was thrown while the scoreboard
+// was hidden. Legs at the world championship start from 501.
+func (t *Tracker) firstVisit(p, score int) []Event {
+	s := &t.S
+	v := 501 - score
+	s.visit(p, v)
+	t.blocked[p] = blockedScore{}
+	t.legVisits[p], t.fromStart[p] = 1, true
+	s.Scores[p], s.LastThrower = score, p
+	t.known[key("score", p)] = true
+	if score >= 2 && score <= 170 {
+		t.lastLow[p] = score
+	}
+	ev := []Event{{Type: EvVisit, Player: s.Names[p], Value: v}}
+	if v == 180 {
+		s.Count180[p]++
+		t.last180 = t.now()
+		ev = append(ev, Event{Type: Ev180, Player: s.Names[p], Value: s.Count180[p]})
+	}
+	return ev
 }
 
 func (t *Tracker) confirmNum(k string, v *int) (int, bool) {

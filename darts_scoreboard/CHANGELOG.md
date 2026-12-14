@@ -2,6 +2,12 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.6.1
+
+- **The checkout path of the player who is not throwing is read again: the greyed-out box has a brightness gradient that hid the text from the reader.**
+- **A single frame of scoreboard no longer ends a break; it takes two frames in a row like every other reading.**
+- **When the scoreboard returns after a leg ended off screen and the next leg's first visit is already on it, that visit now counts (average, 180).**
+
 ## 0.6.0
 
 - **Busts and visits of 0 are inferred from the throwing order: new event `no_score`, and the average counts them.**

@@ -53,7 +53,13 @@ func NewReader() *Reader { return &Reader{cache: map[string]cached{}} }
 
 // Read returns the raw text of one field. r is in screen coordinates.
 func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r image.Rectangle) (string, error) {
-	bin, w, h := binarize(img, r)
+	var bin []bool
+	var w, h int
+	if f.Kind == layout.Finish {
+		bin, w, h = binarizeRows(img, r)
+	} else {
+		bin, w, h = binarize(img, r)
+	}
 	rd.mu.Lock()
 	c, ok := rd.cache[f.Name]
 	rd.mu.Unlock()
@@ -115,6 +121,58 @@ func binarize(img image.Image, r image.Rectangle) ([]bool, int, int) {
 		bin[i] = (l > t) == invert
 	}
 	return bin, w, h
+}
+
+// binarizeRows is for the checkout path box: light text on a grey panel
+// whose brightness runs from top to bottom (strongly so when it is greyed
+// out). A global threshold splits that gradient instead of text from
+// panel, so each row's median, the panel there, is subtracted first; ink
+// is what stands out by more than half the strongest contrast. A box with
+// less contrast than minInk has no text.
+func binarizeRows(img image.Image, r image.Rectangle) ([]bool, int, int) {
+	r = r.Intersect(img.Bounds())
+	w, h := r.Dx(), r.Dy()
+	res := make([]int, w*h)
+	row := make([]int, w)
+	top := 0
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			row[x] = int(Luma(img.At(r.Min.X+x, r.Min.Y+y)))
+		}
+		med := median(row)
+		for x, l := range row {
+			res[y*w+x] = l - med
+			top = max(top, l-med)
+		}
+	}
+	bin := make([]bool, w*h)
+	if top < minInk {
+		return bin, w, h
+	}
+	for i, v := range res {
+		bin[i] = v*2 > top
+	}
+	return bin, w, h
+}
+
+// minInk is the least brightness above the panel that counts as text.
+const minInk = 20
+
+func median(v []int) int {
+	if len(v) == 0 {
+		return 0
+	}
+	var hist [256]int
+	for _, x := range v {
+		hist[x]++
+	}
+	n := 0
+	for i, c := range hist {
+		if n += c; n*2 >= len(v) {
+			return i
+		}
+	}
+	return 255
 }
 
 // Luma is the Rec. 601 brightness of a colour, 0..255.

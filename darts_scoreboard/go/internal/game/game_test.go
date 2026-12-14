@@ -624,3 +624,40 @@ func TestRejectedFlag(t *testing.T) {
 		t.Fatal("ordinary frame flagged")
 	}
 }
+
+func TestFirstVisitAfterHiddenLegEnd(t *testing.T) {
+	tr := NewTracker()
+	// The leg ends while the scoreboard is hidden; it returns with the
+	// next leg's first visit (60) already on it.
+	ev := feedAll(tr, frame(501, 501, 0, 0, 0, 0), frame(441, 501, 0, 0, 0, 0), frame(441, 100, 0, 0, 0, 0),
+		frame(501, 441, 0, 1, 0, 0))
+	if last := ev[len(ev)-1]; last != (Event{Type: EvVisit, Player: "Van der Velde", Value: 60}) {
+		t.Fatalf("got %v", ev)
+	}
+	if tr.S.Scores[1] != 441 || tr.S.Visits[1] != 2 {
+		t.Fatalf("score %d, visits %d", tr.S.Scores[1], tr.S.Visits[1])
+	}
+}
+
+func TestBreakNeedsTwoFrames(t *testing.T) {
+	tr := NewTracker()
+	clock := time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
+	feed(tr, frame(501, 501, 0, 0, 0, 0))
+	clock = clock.Add(2 * time.Minute)
+	if ev := tr.Update(Reading{}); !reflect.DeepEqual(types(ev), []string{EvBreak}) {
+		t.Fatalf("got %v", ev)
+	}
+	// One frame of scoreboard, then gone again: still a break.
+	if ev := tr.Update(frame(501, 501, 0, 0, 0, 0)); len(ev) != 0 {
+		t.Fatalf("got %v", ev)
+	}
+	tr.Update(Reading{})
+	if tr.S.Phase != PhaseBreak {
+		t.Fatalf("phase %s", tr.S.Phase)
+	}
+	tr.Update(frame(501, 501, 0, 0, 0, 0))
+	if ev := tr.Update(frame(501, 501, 0, 0, 0, 0)); !reflect.DeepEqual(types(ev), []string{EvBreakEnd}) {
+		t.Fatalf("got %v", ev)
+	}
+}

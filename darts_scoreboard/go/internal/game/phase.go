@@ -23,6 +23,11 @@ func (t *Tracker) phase(r Reading) []Event {
 	if r.Overlay || r.TileCount != nil {
 		t.lastOverlay = t.now()
 	}
+	if r.Overlay {
+		t.overlayRun++
+	} else {
+		t.overlayRun = 0
+	}
 	switch s.Phase {
 	case PhaseOff:
 		// The scoreboard alone means a match is on, even before both names
@@ -36,7 +41,9 @@ func (t *Tracker) phase(r Reading) []Event {
 			return []Event{{Type: EvBreak}}
 		}
 	case PhaseBreak:
-		if r.Overlay {
+		// Two frames in a row, like every other reading: a single frame
+		// of a similar graphic must not end the break.
+		if t.overlayRun >= 2 {
 			s.Phase = PhasePlaying
 			return []Event{{Type: EvBreakEnd}}
 		}

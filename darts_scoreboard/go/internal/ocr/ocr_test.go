@@ -1,6 +1,10 @@
 package ocr
 
-import "testing"
+import (
+	"image"
+	"image/color"
+	"testing"
+)
 
 func TestCheckout(t *testing.T) {
 	n := func(v int) *int { return &v }
@@ -54,6 +58,42 @@ func TestNumber(t *testing.T) {
 	for _, bad := range []string{"", "1234", "3a"} {
 		if _, ok := Number(bad); ok {
 			t.Errorf("Number(%q) accepted", bad)
+		}
+	}
+}
+
+// A greyed-out path box: dim text on a panel that darkens from top to
+// bottom. A global threshold marks the bright top rows as ink; the row
+// threshold keeps only the text.
+func TestBinarizeRowsGradient(t *testing.T) {
+	img := image.NewGray(image.Rect(0, 0, 40, 20))
+	for y := 0; y < 20; y++ {
+		for x := 0; x < 40; x++ {
+			l := 75 - 2*y // panel 75 at the top, 37 at the bottom
+			if x >= 10 && x < 14 && y >= 4 && y < 16 {
+				l += 50 // a stroke of dim text
+			}
+			img.SetGray(x, y, color.Gray{Y: uint8(l)})
+		}
+	}
+	bin, w, _ := binarizeRows(img, img.Bounds())
+	for y := 0; y < 20; y++ {
+		for x := 0; x < 40; x++ {
+			want := x >= 10 && x < 14 && y >= 4 && y < 16
+			if bin[y*w+x] != want {
+				t.Fatalf("pixel %d,%d ink=%v", x, y, bin[y*w+x])
+			}
+		}
+	}
+	// An empty panel has no ink.
+	flat := image.NewGray(image.Rect(0, 0, 40, 20))
+	for i := range flat.Pix {
+		flat.Pix[i] = 60
+	}
+	bin, _, _ = binarizeRows(flat, flat.Bounds())
+	for _, b := range bin {
+		if b {
+			t.Fatal("ink on an empty panel")
 		}
 	}
 }

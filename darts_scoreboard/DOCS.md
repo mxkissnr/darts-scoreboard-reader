@@ -91,6 +91,10 @@ conditions:
 
 The field positions fit the scoreboard graphic used at the 2027 world championship. Other tournaments may use a different graphic.
 
+## Recordings
+
+Playing a recording, the TV device may count as idle and go to sleep after its idle time (on the NVIDIA Shield 20 minutes by default), which turns the TV off. Screenshots over adb do not count as use. Set the device's sleep time (Settings → Device Preferences → Screen saver → Put device to sleep) to never or long enough for a session.
+
 ## Security
 
 Network debugging gives full control over the TV device to anyone on the network who can reach port 5555 and is allowed on the TV. Allow only the Home Assistant host to reach that port (firewall rule) and only ever accept the prompt for this app.
