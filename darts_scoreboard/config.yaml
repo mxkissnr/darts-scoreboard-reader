@@ -1,5 +1,5 @@
 name: "Darts Scoreboard"
-version: "0.2.0"
+version: "0.3.0"
 slug: "darts_scoreboard"
 # Work in progress: Home Assistant shows an "experimental" badge.
 stage: experimental
@@ -21,13 +21,15 @@ services:
   - mqtt:need
 options:
   shield_host: ""
-  interval_seconds: 1
+  interval_seconds: 0.5
+  capture_mode: screencap
   apps:
     - com.zattoo.player
   debug_logging: false
 schema:
   shield_host: str
-  interval_seconds: float(0.5,10)
+  interval_seconds: float(0.25,10)
+  capture_mode: list(screencap|stream)
   apps:
     - str
   debug_logging: bool

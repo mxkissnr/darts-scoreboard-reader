@@ -2,6 +2,11 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.3.0
+
+- **New capture mode `stream`: the app keeps a screen recording running instead of taking a screenshot per frame, so events arrive about a second earlier. It needs about a quarter of a CPU core more; the default stays `screencap`.**
+- **The default capture interval is now 0.5 s (was 1 s); the shortest allowed is 0.25 s.**
+
 ## 0.2.0
 
 - **Match statistics per player: three-dart average, highest checkout and the number of 100+ and 140+ visits, plus the last visit and who threw it.**

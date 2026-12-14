@@ -18,6 +18,9 @@ type Options struct {
 	IntervalSeconds float64  `json:"interval_seconds"`
 	Apps            []string `json:"apps"`
 	DebugLogging    bool     `json:"debug_logging"`
+	// CaptureMode is "screencap" (a screenshot per frame) or "stream" (a
+	// continuous screen recording, decoded here).
+	CaptureMode string `json:"capture_mode"`
 }
 
 // LoadOptions reads /data/options.json written by the Supervisor.

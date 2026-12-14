@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"image"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -70,7 +71,17 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		lastFocus   time.Time
 		lastPayload []byte
 		lastErr     string
+		// stream is the running screen recording in capture mode
+		// "stream", nil otherwise.
+		stream *capture.Stream
 	)
+	stopStream := func() {
+		if stream != nil {
+			stream.Stop()
+			stream = nil
+		}
+	}
+	defer stopStream()
 	logErr := func(msg string, err error) {
 		// Repeat the same error only at debug level so a TV that is off
 		// does not flood the log.
@@ -98,6 +109,7 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		wait := interval
 		switch {
 		case !connected:
+			stopStream()
 			if err := dev.Connect(ctx); err != nil {
 				logErr("adb connect", err)
 				wait = 30 * time.Second
@@ -124,6 +136,7 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 				slog.Info("watching", "app", app, "active", now)
 				active = now
 				if !active {
+					stopStream()
 					tracker.Off()
 					publish(false)
 				}
@@ -132,13 +145,26 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		case active:
 			start := time.Now()
 			band := layout.Scale(layout.Band, w, h)
-			img, err := dev.Band(ctx, band.Min.Y, band.Max.Y)
+			var (
+				img    *image.RGBA
+				fw, fh = w, h
+				err    error
+			)
+			if opts.CaptureMode == "stream" {
+				if stream == nil {
+					stream = dev.StartStream(ctx, w, h, band.Min.Y, band.Max.Y)
+				}
+				img, err = stream.Next(ctx)
+				fw, fh = stream.W, stream.H
+			} else {
+				img, err = dev.Band(ctx, band.Min.Y, band.Max.Y)
+			}
 			if err != nil {
 				logErr("capture", err)
 				connected = false
 				break
 			}
-			reading, overlay, err := reader.Frame(ctx, img, w, h)
+			reading, overlay, err := reader.Frame(ctx, img, fw, fh)
 			if err != nil {
 				logErr("ocr", err)
 				break

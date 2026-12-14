@@ -16,10 +16,11 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
-# android-tools: the adb client. tesseract-ocr + English data: reading the
+# android-tools: the adb client. ffmpeg: decoding the screen recording
+# (capture mode "stream"). tesseract-ocr + English data: reading the
 # scoreboard fields. su-exec: drop root after fixing /data ownership.
 RUN apk upgrade --no-cache \
-    && apk add --no-cache android-tools tesseract-ocr tesseract-ocr-data-eng su-exec \
+    && apk add --no-cache android-tools ffmpeg tesseract-ocr tesseract-ocr-data-eng su-exec \
     && adduser -D -H -h /data -u 1000 darts \
     && mkdir -p /data \
     && chown darts:darts /data

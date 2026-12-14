@@ -5,6 +5,9 @@ configuration:
   interval_seconds:
     name: Capture interval
     description: Seconds between two screen captures while a watched app is open.
+  capture_mode:
+    name: Capture mode
+    description: "screencap: one screenshot per frame (about 0.6 s, little CPU). stream: a continuous screen recording from the device, decoded here (frames are ready at once, costs about a quarter of a CPU core while a watched app is open)."
   apps:
     name: Watched apps
     description: Package names of the apps to read the scoreboard from. Capture pauses while any other app is in front.

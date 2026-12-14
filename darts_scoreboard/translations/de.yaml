@@ -5,6 +5,9 @@ configuration:
   interval_seconds:
     name: Aufnahme-Intervall
     description: Sekunden zwischen zwei Bildschirmaufnahmen, solange eine beobachtete App offen ist.
+  capture_mode:
+    name: Aufnahme-Art
+    description: "screencap: ein Bildschirmfoto pro Bild (etwa 0,6 s, wenig Rechenlast). stream: laufende Bildschirmaufnahme des Geräts, hier dekodiert (Bild sofort da, kostet etwa einen Viertel CPU-Kern, solange die beobachtete App offen ist)."
   apps:
     name: Beobachtete Apps
     description: Paketnamen der Apps, aus denen das Scoreboard gelesen wird. Bei jeder anderen App pausiert die Aufnahme.

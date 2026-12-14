@@ -60,8 +60,9 @@ conditions:
 ## How it works
 
 - Every few seconds the app checks which app is in front. Only while one of the **watched apps** is open does it capture the screen.
-- A capture reads only the screen rows that contain the scoreboard (about 0.7 s at 4K).
-- Fields are read with tesseract. A value only counts after two identical readings in a row.
+- **Capture mode** `screencap` (default) takes a screenshot per frame and reads only the screen rows that contain the scoreboard (about 0.6 s at 4K).
+- **Capture mode** `stream` instead keeps a continuous screen recording running (1080p H.264, decoded with ffmpeg), so a frame is ready at once: events arrive about a second earlier. It costs about a quarter of a CPU core more while a watched app is open. The device stops a recording after three minutes; the app restarts it, which leaves a gap of about a second.
+- Fields are read with tesseract. A value only counts after two identical readings in a row; legs, sets and 180s count from the first frame.
 - A 180 is a score drop of exactly 180, or the 180 graphic appearing when the drop itself was missed.
 - A checkout is a leg won; its value is the score the winner had left.
 
