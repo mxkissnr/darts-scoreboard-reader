@@ -816,6 +816,21 @@ func TestAdvertFromLogo(t *testing.T) {
 	}
 }
 
+func TestAdvertAfterMatch(t *testing.T) {
+	tr := NewTracker()
+	on, off := true, false
+	check := func(r Reading, v *bool) []Event { r.Logo = v; return tr.Update(r) }
+	play := frame(501, 501, 0, 0, 0, 0)
+	feed(tr, play)
+	check(play, &on)
+	tr.S.Phase = PhaseFinished
+	gone := Reading{}
+	check(gone, &off)
+	if ev := check(gone, &off); len(ev) != 1 || ev[0].Type != EvAdvert || tr.S.Phase != PhaseAdvert {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+}
+
 func TestNoAdvertWithoutLogo(t *testing.T) {
 	tr := NewTracker()
 	off := false

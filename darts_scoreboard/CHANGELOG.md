@@ -4,6 +4,7 @@ Versions below 1.0.0 are work in progress: entities, events and options can stil
 
 ## 0.8.2
 
+- **Adverts after a match are recognised too: the phase stayed on finished until the next match.**
 - **Frames no longer wait for the logo check: its own screenshot (about 250 ms every two seconds) runs beside them.**
 - **The checkout path is read only until two readings agree for a score; its greyed-out box went to tesseract in every frame, about 200 ms each while a player was on a finish.**
 

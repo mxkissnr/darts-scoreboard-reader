@@ -43,7 +43,8 @@ func (t *Tracker) phase(r Reading) []Event {
 	// Adverts: the logo, seen before in this broadcast, is gone in two
 	// checks in a row while the scoreboard is gone too. A broadcaster whose
 	// logo is never seen keeps the plain break.
-	if (s.Phase == PhasePlaying || s.Phase == PhaseBreak) && !r.Overlay && t.logoSeen && t.logoGone >= 2 {
+	// After a match (finished) the adverts before the next one count too.
+	if (s.Phase == PhasePlaying || s.Phase == PhaseBreak || s.Phase == PhaseFinished) && !r.Overlay && t.logoSeen && t.logoGone >= 2 {
 		s.Phase = PhaseAdvert
 		return []Event{{Type: EvAdvert}}
 	}
