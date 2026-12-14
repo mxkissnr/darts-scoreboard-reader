@@ -82,7 +82,7 @@ conditions:
 - During the world championship, a player name read from the scoreboard is replaced by the closest qualifier name from the draw when exactly one is within one edit (two from eight letters); short names must match exactly.
 - A 180 is a score drop of exactly 180, or the 180 graphic appearing when the drop itself was missed.
 - A checkout is a leg won; its value is the score the winner had left.
-- **Adverts**: every four seconds the app also captures a few rows at the top left and looks for the cyan line under "LIVE" in the Sport1 logo. The logo is on screen throughout the broadcast and gone during adverts (an advert may show its own logo there, but not that line). A broadcaster whose logo is never seen keeps the plain `break` phase. Sponsor clips between the adverts count as advert.
+- **Adverts**: every two seconds the app also captures a few rows at the top left and looks for the cyan line under "LIVE" in the Sport1 logo. The logo is on screen throughout the broadcast and gone during adverts (an advert may show its own logo there, but not that line). A broadcaster whose logo is never seen keeps the plain `break` phase. Sponsor clips between the adverts count as advert.
 
 - **World Championship schedule** (option `world_championship`, on by default): from December to 10 January the app reads the order of play and the results from the English Wikipedia page of the PDC World Darts Championship every five minutes (via Wikipedia's API, nothing else is contacted). Volunteers update that page, usually a few minutes after a match ends, so it has results but no live scores; the match on TV is live through the scoreboard sensors. Turn the option off to make no requests outside your network.
 

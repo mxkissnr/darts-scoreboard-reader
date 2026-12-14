@@ -36,7 +36,7 @@ const focusEvery = 10 * time.Second
 
 // logoEvery is how often the broadcaster's logo is checked: a separate
 // screencap of a few rows, too slow for every frame.
-const logoEvery = 4 * time.Second
+const logoEvery = 2 * time.Second
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.7.2
+
+- **The broadcaster's logo is checked every two seconds instead of four: the `advert` phase starts and ends about 2 to 4 seconds after the logo goes or returns.**
+
 ## 0.7.1
 
 - **A nine-darter now needs the three counted visits and the checkout to add up to 501; a leg with visits missed or misread was reported as one.**
