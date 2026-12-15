@@ -2,7 +2,7 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
-## Unreleased
+## 0.9.4
 
 - **A programme trailer in the logo's corner no longer ends the darts mode: an advert needs the scoreboard gone for 20 seconds as well as the logo (before, two checks in a row were enough, so a trailer during a replay counted as an advert).**
 
