@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
@@ -320,5 +321,56 @@ func TestGoldenBreakOfThrow(t *testing.T) {
 				t.Errorf("events %v, want %v", ev, want)
 			}
 		})
+	}
+}
+
+// noisy returns an image whose binarized pixels differ a lot from a plain one.
+func noisy(w, h int) *image.RGBA {
+	img := fillImage(w, h, color.RGBA{200, 200, 200, 255})
+	for y := 0; y < h; y++ {
+		for x := y % 2; x < w; x += 2 {
+			img.Set(x, y, color.RGBA{20, 20, 20, 255})
+		}
+	}
+	return img
+}
+
+func TestHeldFieldKeepsTextWhilePixelsMove(t *testing.T) {
+	plain := fillImage(100, 40, color.RGBA{200, 200, 200, 255})
+	moving := noisy(100, 40)
+	for _, name := range []string{"winner_label", "p2_caption"} {
+		field := layout.Field{Name: name, Kind: layout.Text}
+		rd := NewReader()
+		bin, w, h := binarize(plain, plain.Bounds())
+		rd.cache[name] = cached{bin: bin, w: w, h: h, text: "WINNER", at: time.Now()}
+		text, err := rd.Read(context.Background(), moving, field, moving.Bounds())
+		if err != nil || text != "WINNER" {
+			t.Fatalf("%s: Read = %q, %v, want the held text", name, text, err)
+		}
+		if got := rd.TakeTesseractFields(); len(got) != 0 {
+			t.Fatalf("%s: TakeTesseractFields = %v, want none", name, got)
+		}
+	}
+}
+
+func TestHeldFieldReadsAgainAfterHold(t *testing.T) {
+	needTesseract(t)
+	plain := fillImage(200, 40, color.RGBA{200, 200, 200, 255})
+	moving := noisy(200, 40)
+	field := layout.Field{Name: "winner_label", Kind: layout.Text}
+	rd := NewReader()
+	bin, w, h := binarize(plain, plain.Bounds())
+	rd.cache["winner_label"] = cached{bin: bin, w: w, h: h, text: "WINNER", at: time.Now().Add(-2 * holdFor)}
+	_, _ = rd.Read(context.Background(), moving, field, moving.Bounds())
+	if got := rd.TakeTesseractFields(); !slices.Equal(got, []string{"winner_label"}) {
+		t.Fatalf("TakeTesseractFields = %v, want [winner_label]", got)
+	}
+}
+
+func TestOtherFieldsAreNotHeld(t *testing.T) {
+	for _, name := range []string{"header", "p1_name", "p1_score", "p2_finish"} {
+		if isHeld(name) {
+			t.Errorf("isHeld(%q) = true, want false", name)
+		}
 	}
 }

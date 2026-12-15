@@ -65,6 +65,18 @@ type cached struct {
 	bin  []bool
 	w, h int
 	text string
+	at   time.Time // when tesseract last read this field
+}
+
+// holdFor is how long a field on the moving picture keeps its text once
+// read, although its pixels changed: the winner banner and a caption stay
+// for seconds, but the video behind them moves, so the pixel check never
+// holds and each frame went to tesseract (about 190 ms, 10 to 20 frames in
+// a row in the v0.9.0 slow-frame log).
+const holdFor = time.Second
+
+func isHeld(name string) bool {
+	return name == "winner_label" || strings.HasSuffix(name, "_caption")
 }
 
 // NewReader returns a Reader with an empty cache.
@@ -118,10 +130,13 @@ func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r i
 	if ok && c.w == w && c.h == h && similar(c.bin, bin) {
 		return c.text, nil
 	}
+	if ok && isHeld(f.Name) && time.Since(c.at) < holdFor {
+		return c.text, nil
+	}
 	if f.Kind == layout.Digits {
 		if text, ok := rd.patterns(f.Name).read(bin, w, h); ok {
 			rd.mu.Lock()
-			rd.cache[f.Name] = cached{bin: bin, w: w, h: h, text: text}
+			rd.cache[f.Name] = cached{bin: bin, w: w, h: h, text: text, at: time.Now()}
 			rd.mu.Unlock()
 			return text, nil
 		}
@@ -158,7 +173,7 @@ func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r i
 		return "", err
 	}
 	rd.mu.Lock()
-	rd.cache[f.Name] = cached{bin: bin, w: w, h: h, text: text}
+	rd.cache[f.Name] = cached{bin: bin, w: w, h: h, text: text, at: time.Now()}
 	rd.mu.Unlock()
 	return text, nil
 }

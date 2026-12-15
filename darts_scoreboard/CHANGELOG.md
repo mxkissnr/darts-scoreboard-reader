@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## Unreleased
+
+- **The winner banner and the "BREAK OF THROW" caption are read at most once a second instead of in every frame: the moving picture behind them kept the pixel check from holding, so up to 20 frames in a row took about 190 ms each.**
+
 ## 0.9.0
 
 - **During the world championship, `match_won` carries the winner's country (three-letter code as on Wikipedia, e.g. NED) and `match_started` the countries of both players, so automations can react to the winner's nation.**
