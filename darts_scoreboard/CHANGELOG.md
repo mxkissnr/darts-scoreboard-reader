@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.6
+
+- **Fewer slow frames while a player is on a finish: the checkout path is read at most once a second as long as the score is unchanged (before, its flickering box went to tesseract in every frame, 20 frames of 200 to 260 ms in a row). A changed score reads the path at once, and nothing about the score, the events or the light effects gets slower.**
+
 ## 0.9.5
 
 - **A set won while an advert covers the scoreboard is taken over correctly: the new start scores (501) shown when the board comes back are accepted at once, where before the old scores (like 25 and 20) stayed on the board.**

@@ -190,6 +190,24 @@ func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r i
 	return text, nil
 }
 
+// heldFinish returns the checkout path read less than holdFor ago while the
+// pixels of the player's score are the same as at its last reading. The path
+// box flickers while a player is on a finish and went to tesseract in every
+// frame; the path only changes with a dart or the score, and no event
+// depends on it. A changed score reads the path at once. Nothing is read
+// here, so the frame does not get slower.
+func (rd *Reader) heldFinish(img image.Image, finish, score string, scoreRect image.Rectangle) (string, bool) {
+	bin, w, h := binarize(img, scoreRect)
+	rd.mu.Lock()
+	defer rd.mu.Unlock()
+	f, ok := rd.cache[finish]
+	sc, ok2 := rd.cache[score]
+	if !ok || !ok2 || time.Since(f.at) >= holdFor || sc.w != w || sc.h != h || !similar(sc.bin, bin) {
+		return "", false
+	}
+	return f.text, true
+}
+
 // binarize converts the area to black text on white. Light text on a dark
 // panel is inverted first; the threshold is Otsu's.
 func binarize(img image.Image, r image.Rectangle) ([]bool, int, int) {

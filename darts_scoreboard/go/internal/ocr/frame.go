@@ -170,6 +170,17 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 	// A caption across a player's numbers ("BREAK OF THROW") replaces sets,
 	// legs and score: those fields are not read, so they stay nil and the
 	// tracker keeps the last values; only the caption goes to tesseract.
+	// Decided before any field is read: the readers update the cache the
+	// comparison is made against.
+	var held [2]bool // the path is kept from an earlier reading
+	var heldText [2]string
+	for p, pl := range []string{"p1", "p2"} {
+		if memo[p].agreed && memo[p].score == prev[p] {
+			continue
+		}
+		sf := fields[pl+"_score"]
+		heldText[p], held[p] = rd.heldFinish(img, pl+"_finish", sf.Name, layout.Scale(sf.R, w, h))
+	}
 	var captioned [2]bool
 	for p := range captioned {
 		captioned[p] = captionShown(img, w, h, p)
@@ -186,6 +197,10 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 				mu.Lock()
 				vals[p][k] = memo[p].text
 				mu.Unlock()
+				continue
+			}
+			if k == "finish" && held[p] {
+				vals[p][k] = heldText[p]
 				continue
 			}
 			wg.Add(1)
@@ -207,7 +222,7 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 	}
 	for p := range vals {
 		n, ok := Number(vals[p]["score"])
-		if !ok || memo[p].agreed && memo[p].score == prev[p] {
+		if !ok || held[p] || memo[p].agreed && memo[p].score == prev[p] {
 			continue
 		}
 		m := finishMemo{score: n, text: vals[p]["finish"]}

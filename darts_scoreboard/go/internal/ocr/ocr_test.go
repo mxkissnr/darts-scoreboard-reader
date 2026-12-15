@@ -440,3 +440,36 @@ func TestWinnerBannerLookedForRightAfterScoreboard(t *testing.T) {
 		t.Fatalf("TakeTesseractFields = %v, want [winner_label]", got)
 	}
 }
+
+func TestHeldFinishKeepsPathOnlyWhileScoreIsSame(t *testing.T) {
+	img := image.NewGray(image.Rect(0, 0, 40, 20))
+	for x := 5; x < 15; x++ {
+		for y := 5; y < 15; y++ {
+			img.SetGray(x, y, color.Gray{255})
+		}
+	}
+	r := img.Bounds()
+	bin, w, h := binarize(img, r)
+	rd := NewReader()
+	rd.cache["p1_score"] = cached{bin: bin, w: w, h: h, text: "40", at: time.Now()}
+	if _, ok := rd.heldFinish(img, "p1_finish", "p1_score", r); ok {
+		t.Fatal("held without a path read")
+	}
+	rd.cache["p1_finish"] = cached{text: "D20", at: time.Now()}
+	if text, ok := rd.heldFinish(img, "p1_finish", "p1_score", r); !ok || text != "D20" {
+		t.Fatalf("got %q %v", text, ok)
+	}
+	rd.cache["p1_finish"] = cached{text: "D20", at: time.Now().Add(-2 * holdFor)}
+	if _, ok := rd.heldFinish(img, "p1_finish", "p1_score", r); ok {
+		t.Fatal("held past holdFor")
+	}
+	rd.cache["p1_finish"] = cached{text: "D20", at: time.Now()}
+	for x := 20; x < 35; x++ {
+		for y := 2; y < 18; y++ {
+			img.SetGray(x, y, color.Gray{255})
+		}
+	}
+	if _, ok := rd.heldFinish(img, "p1_finish", "p1_score", r); ok {
+		t.Fatal("held although the score changed")
+	}
+}
