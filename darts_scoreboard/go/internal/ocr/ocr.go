@@ -128,6 +128,15 @@ func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r i
 	c, ok := rd.cache[f.Name]
 	rd.mu.Unlock()
 	if ok && c.w == w && c.h == h && similar(c.bin, bin) {
+		// The new picture becomes the reference: video noise adds up against
+		// the last tesseract run until it passes 1 %, and a field whose
+		// score did not change went back to tesseract every few seconds.
+		// A real change (new digits, other name) differs far more than 1 %
+		// from the frame before it.
+		c.bin = bin
+		rd.mu.Lock()
+		rd.cache[f.Name] = c
+		rd.mu.Unlock()
 		return c.text, nil
 	}
 	if ok && isHeld(f.Name) && time.Since(c.at) < holdFor {

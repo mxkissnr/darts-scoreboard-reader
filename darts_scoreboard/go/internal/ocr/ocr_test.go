@@ -374,3 +374,37 @@ func TestOtherFieldsAreNotHeld(t *testing.T) {
 		}
 	}
 }
+
+// split returns a bright image with a dark left part and n dark pixels more
+// in the bright part, so each call with a larger n differs a little more.
+func split(w, h, n int) *image.RGBA {
+	img := fillImage(w, h, color.RGBA{220, 220, 220, 255})
+	for y := 0; y < h; y++ {
+		for x := 0; x < w/2; x++ {
+			img.Set(x, y, color.RGBA{20, 20, 20, 255})
+		}
+	}
+	for i := 0; i < n; i++ {
+		img.Set(w/2+i%(w/2), i/(w/2), color.RGBA{20, 20, 20, 255})
+	}
+	return img
+}
+
+func TestCacheFollowsSlowDrift(t *testing.T) {
+	// 200x40 = 8000 pixels, 1 % = 80: each step differs by 50 pixels from the
+	// frame before, the third by 100 from the first.
+	first, second, third := split(200, 40, 0), split(200, 40, 50), split(200, 40, 100)
+	field := layout.Field{Name: "header", Kind: layout.Text}
+	rd := NewReader()
+	bin, w, h := binarize(first, first.Bounds())
+	rd.cache["header"] = cached{bin: bin, w: w, h: h, text: "First to 3"}
+	for i, img := range []*image.RGBA{second, third} {
+		text, err := rd.Read(context.Background(), img, field, img.Bounds())
+		if err != nil || text != "First to 3" {
+			t.Fatalf("frame %d: Read = %q, %v", i+2, text, err)
+		}
+	}
+	if got := rd.TakeTesseractFields(); len(got) != 0 {
+		t.Fatalf("TakeTesseractFields = %v, want none", got)
+	}
+}

@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.2
+
+- **Fields whose picture did not change no longer go back to tesseract every few seconds: video noise added up against the last reading until it passed the limit, which cost a slow frame (about 190 ms) for the header and a score every 1 to 5 seconds.**
+
 ## 0.9.1
 
 - **The winner banner and the "BREAK OF THROW" caption are read at most once a second instead of in every frame: the moving picture behind them kept the pixel check from holding, so up to 20 frames in a row took about 190 ms each.**
