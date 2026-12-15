@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.7
+
+- **Captions over a player's numbers (other than BREAK OF THROW) are written to the debug log with the words as read, and their frame is saved with the other debug captures (file name `caption-<time>.png`). This is to calibrate SET WIN and BULLSEYE FINISH; nothing about the readings or events changes.**
+
 ## 0.9.6
 
 - **Fewer slow frames while a player is on a finish: the checkout path is read at most once a second as long as the score is unchanged (before, its flickering box went to tesseract in every frame, 20 frames of 200 to 260 ms in a row). A changed score reads the path at once, and nothing about the score, the events or the light effects gets slower.**

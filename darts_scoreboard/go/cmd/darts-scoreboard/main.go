@@ -229,6 +229,7 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		}
 	}
 
+	var lastCaption [2]string // for the debug log of captions
 	for {
 		select {
 		case <-ctx.Done():
@@ -328,6 +329,17 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 					reading.Names[p] = game.MatchName(reading.Names[p], known.names)
 				}
 			}
+			// Every new caption over a player's numbers goes to the debug log,
+			// and its frame is saved, to see how words like "SET WIN" are read.
+			for p, c := range reading.Caption {
+				if c != lastCaption[p] && c != "" {
+					slog.Debug("caption", "player", p, "text", c)
+					if debug != nil && c != game.BreakOfThrow {
+						debug.save(img, "caption")
+					}
+				}
+				lastCaption[p] = c
+			}
 			for _, e := range tracker.Update(reading) {
 				e.Favorite = game.IsFavorite(e.Player, opts.Favorites)
 				if known != nil {
@@ -342,7 +354,7 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 			}
 			diag.frame(time.Since(start), tracker.Rejected)
 			if tracker.Rejected && debug != nil {
-				debug.save(img)
+				debug.save(img, "rejected")
 			}
 			publish(overlay)
 			slog.Debug("frame", "overlay", overlay, "scores", tracker.S.Scores, "took", time.Since(start).Round(time.Millisecond))
@@ -439,7 +451,7 @@ func publishTournament(pub *mqtt.Publisher, t *game.Tournament) {
 const debugDir = "/config/debug"
 
 // debugCapture saves the captured band of frames whose reading was
-// rejected, at most one every ten seconds and debugMax files in all.
+// rejected or that show a new caption, at most one every ten seconds and debugMax files in all.
 type debugCapture struct {
 	dir    string
 	n      int
@@ -454,7 +466,7 @@ func newDebugCapture(dir string) *debugCapture {
 	return &debugCapture{dir: dir, n: len(files)}
 }
 
-func (d *debugCapture) save(img *image.RGBA) {
+func (d *debugCapture) save(img *image.RGBA, kind string) {
 	if img == nil || time.Since(d.last) < 10*time.Second {
 		return
 	}
@@ -466,7 +478,7 @@ func (d *debugCapture) save(img *image.RGBA) {
 		return
 	}
 	d.last = time.Now()
-	name := filepath.Join(d.dir, fmt.Sprintf("rejected-%s.png", d.last.Format("20060102-150405")))
+	name := filepath.Join(d.dir, fmt.Sprintf("%s-%s.png", kind, d.last.Format("20060102-150405")))
 	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		slog.Warn("debug capture", "err", err)
