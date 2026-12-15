@@ -2,7 +2,7 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
-## Unreleased
+## 0.9.1
 
 - **The winner banner and the "BREAK OF THROW" caption are read at most once a second instead of in every frame: the moving picture behind them kept the pixel check from holding, so up to 20 frames in a row took about 190 ms each.**
 
