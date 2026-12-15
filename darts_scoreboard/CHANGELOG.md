@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.8
+
+- **Faster light effects at the end of a set or match: when one frame carries several game events (set won, match won, leg won, checkout), only the biggest one is sent to Home Assistant as an event. The lights play their effects one after the other, so the match celebration used to wait up to 15 seconds behind the effects of the lesser events. The tournament statistics still count every event.**
+
 ## 0.9.7
 
 - **Captions over a player's numbers (other than BREAK OF THROW) are written to the debug log with the words as read, and their frame is saved with the other debug captures (file name `caption-<time>.png`). This is to calibrate SET WIN and BULLSEYE FINISH; nothing about the readings or events changes.**

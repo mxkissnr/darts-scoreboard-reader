@@ -149,6 +149,30 @@ const (
 	LegMatch = 2
 )
 
+// Superseded says, per event of one frame, whether a bigger event of the
+// same frame makes its light effect pointless. A match ends in one frame
+// with set_won, match_won, leg_won and checkout; the lights play their
+// effects one after the other, so the match celebration came 15 seconds
+// late. The events still count for the statistics, only the effect of the
+// lesser ones is skipped (see the publish loop in main).
+func Superseded(ev []Event) []bool {
+	var match, set bool
+	for _, e := range ev {
+		match = match || e.Type == EvMatchWon
+		set = set || e.Type == EvSetWon
+	}
+	out := make([]bool, len(ev))
+	for i, e := range ev {
+		switch e.Type {
+		case EvLegWon, EvCheckout:
+			out[i] = match || set
+		case EvSetWon, EvHighFinish:
+			out[i] = match
+		}
+	}
+	return out
+}
+
 // Tracker accepts a value only after it was read in two frames in a row,
 // then compares accepted values to find events.
 type Tracker struct {

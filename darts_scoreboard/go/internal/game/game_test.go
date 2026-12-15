@@ -1039,3 +1039,21 @@ func TestSetWonUnderAdvertTakesStartScores(t *testing.T) {
 		t.Fatalf("scores %v, rejected %v", tr.S.Scores, tr.Rejected)
 	}
 }
+
+func TestSupersededKeepsOnlyTheBiggestEffect(t *testing.T) {
+	ev := []Event{{Type: EvSetWon}, {Type: EvMatchWon}, {Type: EvCheckout}, {Type: EvLegWon}, {Type: EvHighFinish}, {Type: Ev180}}
+	got := Superseded(ev)
+	want := []bool{true, false, true, true, true, false}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("match frame: got %v, want %v", got, want)
+	}
+	got = Superseded([]Event{{Type: EvSetWon}, {Type: EvCheckout}, {Type: EvLegWon}, {Type: EvHighFinish}})
+	want = []bool{false, true, true, false}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("set frame: got %v, want %v", got, want)
+	}
+	got = Superseded([]Event{{Type: EvCheckout}, {Type: EvLegWon}})
+	if got[0] || got[1] {
+		t.Fatalf("leg frame: got %v, want nothing superseded", got)
+	}
+}

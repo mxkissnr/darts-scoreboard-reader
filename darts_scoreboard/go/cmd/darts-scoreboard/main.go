@@ -340,13 +340,17 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 				}
 				lastCaption[p] = c
 			}
-			for _, e := range tracker.Update(reading) {
+			events := tracker.Update(reading)
+			superseded := game.Superseded(events)
+			for i, e := range events {
 				e.Favorite = game.IsFavorite(e.Player, opts.Favorites)
 				if known != nil {
 					e.Country = game.EventCountry(e, known.countries)
 				}
 				slog.Info("event", "type", e.Type, "player", e.Player, "value", e.Value)
-				pub.Event(e)
+				if !superseded[i] {
+					pub.Event(e)
+				}
 				if tour.Add(schedule.Title(time.Now()), e) {
 					saveTournament(tour)
 					publishTournament(pub, tour)
