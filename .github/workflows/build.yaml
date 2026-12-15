@@ -96,7 +96,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          TIP=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$TIP" != "$SHA" ]; then
+            echo "::error::main moved on ($TIP); this run is for $SHA. Rerun for the newer commit."
+            exit 1
+          fi
           if OUT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" 2>&1) || [[ "$OUT" != *"HTTP 404"* ]]; then
             echo "::error::Tag v$VERSION exists or could not be checked: $OUT"
             exit 1
@@ -116,7 +122,6 @@ jobs:
             BUILD_VERSION=${{ steps.version.outputs.version }}
           tags: |
             ghcr.io/mxkissnr/darts-scoreboard-reader/${{ matrix.arch }}:${{ steps.version.outputs.version }}
-            ghcr.io/mxkissnr/darts-scoreboard-reader/${{ matrix.arch }}:latest
           labels: |
             org.opencontainers.image.title=Darts Scoreboard
             org.opencontainers.image.description=Reads the darts scoreboard from an Android TV device and publishes it to Home Assistant over MQTT
@@ -141,7 +146,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write
     steps:
+      # The release (the tag) is the claim on the version, so it comes first;
+      # :latest moves only after both images are built and the tag is ours.
       - name: Create the pre-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,3 +158,19 @@ jobs:
         run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
             --prerelease --title "$VERSION" --generate-notes
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Move :latest
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for arch in amd64 aarch64; do
+            img="ghcr.io/mxkissnr/darts-scoreboard-reader/$arch"
+            docker buildx imagetools create -t "$img:latest" "$img:$VERSION"
+          done
