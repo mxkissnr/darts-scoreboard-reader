@@ -45,6 +45,10 @@ type players struct {
 // screencap of a few rows, too slow for every frame.
 const logoEvery = 2 * time.Second
 
+// slowFrame is the frame time above which the debug log names the fields
+// that went to tesseract (most frames take 1 to 2 ms).
+const slowFrame = 50 * time.Millisecond
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -289,7 +293,10 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 				connected = false
 				break
 			}
+			captured := time.Since(start)
 			reading, overlay, err := reader.Frame(ctx, img, fw, fh)
+			ran := reader.TakeTesseractFields()
+			ocrTook := time.Since(start) - captured
 			if err != nil {
 				logErr("ocr", err)
 				break
@@ -339,6 +346,10 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 			}
 			publish(overlay)
 			slog.Debug("frame", "overlay", overlay, "scores", tracker.S.Scores, "took", time.Since(start).Round(time.Millisecond))
+			if took := time.Since(start); took > slowFrame {
+				slog.Debug("slow frame", "took", took.Round(time.Millisecond), "capture", captured.Round(time.Millisecond),
+					"ocr", ocrTook.Round(time.Millisecond), "tesseract", ran)
+			}
 			// The interval runs from the start of the frame, so slow OCR
 			// does not add to it.
 			wait = max(0, interval-time.Since(start))
