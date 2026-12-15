@@ -47,6 +47,9 @@ type Reader struct {
 	// agreed; the path only changes with the score, and its greyed-out box
 	// differs from frame to frame, so it went to tesseract every time.
 	finish [2]finishMemo
+	// ran lists the fields that went to tesseract since the last
+	// TakeTesseractFields call, for the slow-frame log.
+	ran []string
 }
 
 type finishMemo struct {
@@ -72,6 +75,16 @@ func (rd *Reader) cached(name string) (string, bool) {
 	defer rd.mu.Unlock()
 	c, ok := rd.cache[name]
 	return c.text, ok
+}
+
+// TakeTesseractFields returns the fields that went to tesseract since the
+// last call, in the order the runs started, and forgets them.
+func (rd *Reader) TakeTesseractFields() []string {
+	rd.mu.Lock()
+	defer rd.mu.Unlock()
+	ran := rd.ran
+	rd.ran = nil
+	return ran
 }
 
 // patterns returns the digit patterns for a field.
@@ -110,6 +123,9 @@ func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r i
 			return text, nil
 		}
 	}
+	rd.mu.Lock()
+	rd.ran = append(rd.ran, f.Name)
+	rd.mu.Unlock()
 	full := toImage(bin, w, h)
 	var text, again string
 	var err, errAgain error
