@@ -200,7 +200,9 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 				continue
 			}
 			if k == "finish" && held[p] {
+				mu.Lock()
 				vals[p][k] = heldText[p]
+				mu.Unlock()
 				continue
 			}
 			wg.Add(1)
