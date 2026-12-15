@@ -21,19 +21,22 @@ import (
 
 // Whitelists per field kind keep tesseract from guessing letters in numbers.
 var whitelist = map[layout.Kind]string{
-	layout.Digits: "0123456789",
-	layout.Text:   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-'. ()0123456789",
-	layout.Finish: "TDBul0123456789 ",
+	layout.Digits:  "0123456789",
+	layout.Text:    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-'. ()0123456789",
+	layout.Finish:  "TDBul0123456789 ",
+	layout.Caption: "ABCDEFGHIJKLMNOPQRSTUVWXYZ ",
 }
 
 // Page segmentation modes: 7 (one text line) for names and paths, 8 (one
 // word) for numbers. On 482 captured score fields, mode 7 read a bold "41"
 // as "1" in 7 of 9 frames; mode 8 read it right in 8 of 9 and matched or
-// beat every other setting tried.
+// beat every other setting tried. Mode 6 (a block of lines) for a caption:
+// "BREAK OF THROW" runs over two lines, which mode 7 read as nothing.
 var psm = map[layout.Kind]string{
-	layout.Digits: "8",
-	layout.Text:   "7",
-	layout.Finish: "7",
+	layout.Digits:  "8",
+	layout.Text:    "7",
+	layout.Finish:  "7",
+	layout.Caption: "6",
 }
 
 // Reader runs tesseract and skips fields whose pixels did not change.
