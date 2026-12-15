@@ -16,6 +16,10 @@ type Reading struct {
 	Legs   [2]*int
 	Scores [2]*int
 	Finish [2]string
+	// Caption is the words shown across a player's sets, legs and score
+	// instead of the numbers (BreakOfThrow, or other words as read); those
+	// numbers are nil then.
+	Caption [2]string
 	// FinishPartial marks a path that does not add up to the score: the
 	// darts still to throw during a visit, or a misread.
 	FinishPartial [2]bool
@@ -122,13 +126,20 @@ const (
 	EvComeback        = "comeback"
 	EvAdvert          = "advert_started"
 	EvAdvertEnd       = "advert_ended"
+	// EvBreakOfThrow: the scoreboard wrote BREAK OF THROW over the
+	// player's numbers.
+	EvBreakOfThrow = "break_of_throw"
 )
+
+// BreakOfThrow is the caption the scoreboard shows over the numbers of a
+// player who won a leg the opponent started.
+const BreakOfThrow = "BREAK OF THROW"
 
 // EventTypes lists every type, for the Home Assistant event entity.
 var EventTypes = []string{Ev180, EvCheckout, EvHighFinish, EvLegWon, EvSetWon, EvMatchWon,
 	EvVisit, EvSetDart, EvMatchDart, EvStarted, EvBreak, EvBreakEnd, EvNineDarter,
 	EvNoScore, EvSetDartMissed, EvMatchDartMissed, EvDecidingLeg, EvSuddenDeath, EvWhitewash, EvComeback,
-	EvAdvert, EvAdvertEnd}
+	EvAdvert, EvAdvertEnd, EvBreakOfThrow}
 
 // Values of a leg_won event: whether the leg also decided the set or match,
 // so an automation can show only the biggest effect.
@@ -203,6 +214,8 @@ type Tracker struct {
 	recapSince time.Time
 	// saved is the match before the current pair of players.
 	saved savedMatch
+	// caption is each player's confirmed caption, "" while the numbers show.
+	caption [2]string
 }
 
 // savedMatch is the match that was on before another pair of players
@@ -583,6 +596,20 @@ func (t *Tracker) update(r Reading) []Event {
 	}
 
 	ev = append(ev, t.order(visited)...)
+
+	// A caption over a player's numbers left them unread (nil), so the
+	// values above stayed. BREAK OF THROW is sent once per appearance;
+	// frames without the scoreboard say nothing about it.
+	for p := 0; p < 2 && r.Overlay; p++ {
+		c := r.Caption[p]
+		if !t.stable(key("caption", p), c) || c == t.caption[p] {
+			continue
+		}
+		t.caption[p] = c
+		if c == BreakOfThrow && s.Names[p] != "" {
+			ev = append(ev, Event{Type: EvBreakOfThrow, Player: s.Names[p]})
+		}
+	}
 
 	// The 180 tile appears for a few seconds after each 180. Its number is
 	// not reliable (it showed the same total after two 180s), so only its
