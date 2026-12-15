@@ -2,7 +2,7 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
-## Unreleased
+## 0.9.3
 
 - **The winner banner is only looked for in the two minutes after the scoreboard was last on screen, not during long adverts or camera shots: the banner field cost about 190 ms once a second for the whole break.**
 
