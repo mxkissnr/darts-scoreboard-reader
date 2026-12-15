@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# One publish at a time; a newer pending run replaces an older pending one.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 jobs:
   check:
     name: New version?
@@ -35,10 +40,14 @@ jobs:
           VERSION=$(grep '^version:' darts_scoreboard/config.yaml | sed 's/version: *"\(.*\)"/\1/')
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Bad version '$VERSION'"; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" >/dev/null 2>&1; then
+          # Fail closed: only a clean 404 means the tag is free.
+          if OUT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" 2>&1); then
             echo "new=false" >> "$GITHUB_OUTPUT"
-          else
+          elif [[ "$OUT" == *"HTTP 404"* ]]; then
             echo "new=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Tag check failed: $OUT"
+            exit 1
           fi
 
   build:
@@ -80,11 +89,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The approval may come hours after the check: confirm again that the
+      # tag is still free (only a 404 passes) before anything is pushed.
       - name: Version
         id: version
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
-        run: echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        run: |
+          if OUT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" 2>&1) || [[ "$OUT" != *"HTTP 404"* ]]; then
+            echo "::error::Tag v$VERSION exists or could not be checked: $OUT"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
         id: push
