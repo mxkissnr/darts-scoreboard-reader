@@ -20,6 +20,9 @@ const (
 	Digits Kind = iota // a number such as a score, set or leg count
 	Text               // a player name
 	Finish             // a checkout path such as "T20 D6" or a dart count
+	// Caption is words that replace a player's sets, legs and score, such
+	// as "BREAK OF THROW", on one or two lines.
+	Caption
 )
 
 // Field is one area of the screen.
@@ -36,6 +39,16 @@ func row(p int, x0, x1 int) image.Rectangle {
 	return image.Rect(x0, rows[p][0], x1, rows[p][1])
 }
 
+// Numbers is the part of player p's row from the sets to the score cell.
+// The broadcaster sometimes writes a caption across it ("BREAK OF
+// THROW").
+func Numbers(p int) image.Rectangle { return row(p, 3290, 3655) }
+
+// NumberGaps are the x ranges between the sets and legs cells and
+// between the legs and score cells: digits never reach them, a caption
+// runs across both.
+var NumberGaps = [2][2]int{{3365, 3400}, {3490, 3515}}
+
 // Fields returns every field read from a frame, per player where it applies.
 func Fields() []Field {
 	var f []Field
@@ -46,6 +59,7 @@ func Fields() []Field {
 			Field{n + "_legs", Digits, row(p, 3400, 3490)},
 			Field{n + "_score", Digits, row(p, 3515, 3655)},
 			Field{n + "_finish", Finish, row(p, 2080, 2575)},
+			Field{n + "_caption", Caption, Numbers(p)},
 		)
 	}
 	f = append(f,
