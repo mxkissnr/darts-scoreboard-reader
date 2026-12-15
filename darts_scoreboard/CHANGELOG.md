@@ -5,6 +5,7 @@ Versions below 1.0.0 are work in progress: entities, events and options can stil
 ## Unreleased
 
 - **During the world championship, `match_won` carries the winner's country (three-letter code as on Wikipedia, e.g. NED) and `match_started` the countries of both players, so automations can react to the winner's nation.**
+- **"BREAK OF THROW" over a player's numbers is recognised: the score stays as it was instead of a misread or rejected reading, and the new event `break_of_throw` names the player who broke the throw.**
 
 ## 0.8.3
 
