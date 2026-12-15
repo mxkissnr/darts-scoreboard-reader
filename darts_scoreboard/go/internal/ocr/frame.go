@@ -153,9 +153,20 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 			}
 		}
 	}
+	// A caption across a player's numbers ("BREAK OF THROW") replaces sets,
+	// legs and score: those fields are not read, so they stay nil and the
+	// tracker keeps the last values; only the caption goes to tesseract.
+	var captioned [2]bool
+	for p := range captioned {
+		captioned[p] = captionShown(img, w, h, p)
+	}
 	for p, pl := range []string{"p1", "p2"} {
 		vals[p] = map[string]string{}
-		for _, k := range keys {
+		ks := keys
+		if captioned[p] {
+			ks = []string{"name", "caption", "finish"}
+		}
+		for _, k := range ks {
 			if k == "finish" && memo[p].agreed && memo[p].score == prev[p] {
 				// The readers of this player already run: same lock.
 				mu.Lock()
@@ -199,6 +210,9 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		r.Scores[p] = num(vals["score"])
 		r.Finish[p] = Checkout(vals["finish"], r.Scores[p])
 		r.FinishPartial[p] = r.Finish[p] != "" && r.Scores[p] != nil && pathValue(strings.Fields(r.Finish[p])) != *r.Scores[p]
+		if captioned[p] {
+			r.Caption[p] = caption(vals["caption"])
+		}
 	}
 	r.Overlay = true
 	if r.Names[0] == "" && r.Names[1] == "" {
@@ -213,6 +227,56 @@ func num(s string) *int {
 		return &n
 	}
 	return nil
+}
+
+// captionInk is the least share of a gap, in percent, that must be ink
+// for a caption. Digits leave the gaps empty (0 pixels in every golden
+// frame); the caption filled 8 % and more of each, already while it
+// animates in (captures of 2026-12-15).
+const captionInk = 3
+
+// captionShown reports whether player p's numbers are replaced by a
+// caption: ink in both gaps between the sets, legs and score cells.
+func captionShown(img image.Image, w, h, p int) bool {
+	r := layout.Scale(layout.Numbers(p), w, h).Intersect(img.Bounds())
+	if r.Empty() {
+		return false
+	}
+	bin, bw, bh := binarize(img, r)
+	for _, g := range layout.NumberGaps {
+		gr := layout.Scale(image.Rect(g[0], 0, g[1], 0), w, h)
+		x0, x1 := max(gr.Min.X-r.Min.X, 0), min(gr.Max.X-r.Min.X, bw)
+		if x1 <= x0 {
+			return false
+		}
+		ink := 0
+		for y := 0; y < bh; y++ {
+			for x := x0; x < x1; x++ {
+				if bin[y*bw+x] {
+					ink++
+				}
+			}
+		}
+		if ink*100 < (x1-x0)*bh*captionInk {
+			return false
+		}
+	}
+	return true
+}
+
+// caption cleans the words read from a player's numbers. Tesseract gets a
+// letter or two of "BREAK OF THROW" wrong ("BKEAK UF" over "THROW" in the
+// captures of 2026-12-15), so words with BREAK or THROW are that caption.
+// Other words come back as read, on one line; "?" when none were read.
+func caption(s string) string {
+	s = strings.TrimSpace(spaceRe.ReplaceAllString(strings.ToUpper(s), " "))
+	switch {
+	case strings.Contains(s, "BREAK"), strings.Contains(s, "THROW"):
+		return game.BreakOfThrow
+	case s == "":
+		return "?"
+	}
+	return s
 }
 
 // LogoShown reports whether the line of the broadcaster's logo is on
