@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## Unreleased
+
+- **During the world championship, `match_won` carries the winner's country (three-letter code as on Wikipedia, e.g. NED) and `match_started` the countries of both players, so automations can react to the winner's nation.**
+
 ## 0.8.3
 
 - **Fixes a crash (concurrent map writes) when the known checkout path was filled in while the other fields of the same player were still being read.**
