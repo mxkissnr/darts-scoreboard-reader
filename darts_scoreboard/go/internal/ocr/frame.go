@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
@@ -120,7 +121,20 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 	}
 
 	visible := Overlay(img, w, h)
+	if visible {
+		rd.mu.Lock()
+		rd.overlaySeen = time.Now()
+		rd.mu.Unlock()
+	}
 	if !visible {
+		// The banner comes right after a match; in adverts and long after the
+		// scoreboard left, the field cost about 190 ms once a second for nothing.
+		rd.mu.Lock()
+		recent := time.Since(rd.overlaySeen) < bannerWindow
+		rd.mu.Unlock()
+		if !recent {
+			return r, false, nil
+		}
 		label, err := read(fields["winner_label"])
 		if err != nil || !strings.Contains(strings.ToUpper(label), "WINNER") {
 			return r, false, err
@@ -228,6 +242,10 @@ func num(s string) *int {
 	}
 	return nil
 }
+
+// bannerWindow is how long after the scoreboard was last seen the winner
+// banner is still looked for.
+const bannerWindow = 2 * time.Minute
 
 // captionInk is the least share of a gap, in percent, that must be ink
 // for a caption. Digits leave the gaps empty (0 pixels in every golden

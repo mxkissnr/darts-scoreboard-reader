@@ -53,6 +53,9 @@ type Reader struct {
 	// ran lists the fields that went to tesseract since the last
 	// TakeTesseractFields call, for the slow-frame log.
 	ran []string
+	// overlaySeen is when the scoreboard was last on screen. The winner
+	// banner only follows a match, so the banner field is not read long after.
+	overlaySeen time.Time
 }
 
 type finishMemo struct {

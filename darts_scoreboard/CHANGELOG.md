@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## Unreleased
+
+- **The winner banner is only looked for in the two minutes after the scoreboard was last on screen, not during long adverts or camera shots: the banner field cost about 190 ms once a second for the whole break.**
+
 ## 0.9.2
 
 - **Fields whose picture did not change no longer go back to tesseract every few seconds: video noise added up against the last reading until it passed the limit, which cost a slow frame (about 190 ms) for the header and a score every 1 to 5 seconds.**

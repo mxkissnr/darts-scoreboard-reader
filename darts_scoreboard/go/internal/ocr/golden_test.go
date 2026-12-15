@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
@@ -118,7 +119,9 @@ func TestGolden(t *testing.T) {
 	for _, id := range ids {
 		t.Run(id, func(t *testing.T) {
 			img := band(t, "testdata/sb_"+id+".png", "testdata/t180_"+id+".png")
-			r, overlay, err := NewReader().Frame(context.Background(), img, 3840, 2160)
+			rd := NewReader()
+			rd.overlaySeen = time.Now() // the banner follows a match: the scoreboard was on screen before
+			r, overlay, err := rd.Frame(context.Background(), img, 3840, 2160)
 			if err != nil {
 				t.Fatal(err)
 			}

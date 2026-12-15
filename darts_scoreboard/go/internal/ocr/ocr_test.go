@@ -408,3 +408,35 @@ func TestCacheFollowsSlowDrift(t *testing.T) {
 		t.Fatalf("TakeTesseractFields = %v, want none", got)
 	}
 }
+
+func TestWinnerBannerOnlyAfterScoreboard(t *testing.T) {
+	// A plain frame: no scoreboard, no tile.
+	img := fillImage(1920, 1080, color.RGBA{40, 90, 40, 255})
+	rd := NewReader()
+	if _, _, err := rd.Frame(context.Background(), img, 1920, 1080); err != nil {
+		t.Fatal(err)
+	}
+	if got := rd.TakeTesseractFields(); len(got) != 0 {
+		t.Fatalf("no scoreboard seen yet: TakeTesseractFields = %v, want none", got)
+	}
+	rd.overlaySeen = time.Now().Add(-2 * bannerWindow)
+	if _, _, err := rd.Frame(context.Background(), img, 1920, 1080); err != nil {
+		t.Fatal(err)
+	}
+	if got := rd.TakeTesseractFields(); len(got) != 0 {
+		t.Fatalf("scoreboard long gone: TakeTesseractFields = %v, want none", got)
+	}
+}
+
+func TestWinnerBannerLookedForRightAfterScoreboard(t *testing.T) {
+	needTesseract(t)
+	img := fillImage(1920, 1080, color.RGBA{40, 90, 40, 255})
+	rd := NewReader()
+	rd.overlaySeen = time.Now()
+	if _, _, err := rd.Frame(context.Background(), img, 1920, 1080); err != nil {
+		t.Fatal(err)
+	}
+	if got := rd.TakeTesseractFields(); !slices.Equal(got, []string{"winner_label"}) {
+		t.Fatalf("TakeTesseractFields = %v, want [winner_label]", got)
+	}
+}
