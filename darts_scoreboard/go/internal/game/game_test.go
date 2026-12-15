@@ -930,3 +930,64 @@ func TestMatchResumesAfterRecap(t *testing.T) {
 		t.Fatalf("no visit after resume: %v", types(ev))
 	}
 }
+
+// captioned is a frame with player p's numbers covered by a caption.
+func captioned(r Reading, p int, c string) Reading {
+	r.Sets[p], r.Legs[p], r.Scores[p], r.Caption[p] = nil, nil, nil, c
+	return r
+}
+
+func TestBreakOfThrow(t *testing.T) {
+	if !slices.Contains(EventTypes, EvBreakOfThrow) {
+		t.Fatal("break_of_throw is not in EventTypes")
+	}
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0), frame(200, 40, 0, 0, 0, 0))
+	c := captioned(frame(501, 0, 0, 0, 0, 0), 1, BreakOfThrow)
+	var ev []Event
+	for range 5 {
+		ev = append(ev, tr.Update(c)...)
+		if tr.Rejected {
+			t.Fatal("caption frame was rejected")
+		}
+	}
+	want := []Event{{Type: EvBreakOfThrow, Player: "Van der Velde"}}
+	if !reflect.DeepEqual(ev, want) {
+		t.Fatalf("events = %v, want %v", ev, want)
+	}
+	if tr.S.Scores != [2]int{501, 40} || tr.S.Legs != [2]int{0, 0} {
+		t.Fatalf("scores %v legs %v changed under the caption", tr.S.Scores, tr.S.Legs)
+	}
+	ev = feed(tr, frame(501, 501, 0, 1, 0, 0))
+	want = []Event{{Type: EvCheckout, Player: "Van der Velde", Value: 40}, {Type: EvLegWon, Player: "Van der Velde"}}
+	if !reflect.DeepEqual(types(ev), types(want)) || ev[0].Value != 40 || ev[0].Player != "Van der Velde" || ev[1].Player != "Van der Velde" {
+		t.Fatalf("events after the caption = %v, want %v", ev, want)
+	}
+}
+
+func TestBreakOfThrowOncePerAppearance(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0), frame(200, 40, 0, 0, 0, 0))
+	count := func(rs ...Reading) int {
+		n := 0
+		for _, e := range feedAll(tr, rs...) {
+			if e.Type == EvBreakOfThrow {
+				n++
+			}
+		}
+		return n
+	}
+	c := captioned(frame(200, 0, 0, 0, 0, 0), 1, BreakOfThrow)
+	if n := count(c, c); n != 1 {
+		t.Fatalf("first appearance sent %d events, want 1", n)
+	}
+	if n := count(Reading{}, c); n != 0 {
+		t.Fatalf("scoreboard gone then caption again sent %d events, want 0", n)
+	}
+	if n := count(frame(200, 40, 0, 0, 0, 0), c); n != 1 {
+		t.Fatalf("second appearance sent %d events, want 1", n)
+	}
+	if n := count(frame(200, 40, 0, 0, 0, 0), captioned(frame(200, 0, 0, 0, 0, 0), 1, "GAME SHOT")); n != 0 {
+		t.Fatalf("other caption sent %d events, want 0", n)
+	}
+}
