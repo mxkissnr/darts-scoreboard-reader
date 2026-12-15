@@ -214,6 +214,10 @@ type Tracker struct {
 	recapSince time.Time
 	// saved is the match before the current pair of players.
 	saved savedMatch
+	// legOpen says a leg ended and the player's score has not yet shown the
+	// next start value: the board may come back (after an advert) only
+	// frames later, so a rise to the start score is a new leg, not a rewind.
+	legOpen [2]bool
 	// caption is each player's confirmed caption, "" while the numbers show.
 	caption [2]string
 }
@@ -359,7 +363,7 @@ func (t *Tracker) update(r Reading) []Event {
 				t.lastLow = [2]int{}
 				t.legsPerSet = 3
 				t.legLast, t.chance, t.behind, t.rewound = -1, [2]string{}, [2]int{}, [2]int{}
-				t.blockedCount, t.legsReset = nil, [2]bool{}
+				t.blockedCount, t.legsReset, t.legOpen = nil, [2]bool{}, [2]bool{}
 			}
 			t.pair = s.Names
 			s.Phase = PhasePlaying
@@ -487,6 +491,7 @@ func (t *Tracker) update(r Reading) []Event {
 		t.fromStart = [2]bool{}
 		t.legPoints = [2]int{}
 		t.legLast, t.chance, t.rewound = -1, [2]string{}, [2]int{}
+		t.legOpen = [2]bool{true, true}
 		if s.Phase != PhaseFinished {
 			ev = append(ev, t.nextLeg()...)
 		}
@@ -524,7 +529,7 @@ func (t *Tracker) update(r Reading) []Event {
 		// counter moved or a player was in checkout range. Otherwise the
 		// recording jumped back to the start of the leg, and the replayed
 		// visits would count twice.
-		newLeg := legWon[0] || legWon[1] || t.lastLow[0] > 0 || t.lastLow[1] > 0
+		newLeg := legWon[0] || legWon[1] || t.legOpen[p] || t.lastLow[0] > 0 || t.lastLow[1] > 0
 		rewind := score > s.Scores[p] && startScores[score] && !newLeg
 		jump := score > s.Scores[p] && (!startScores[score] || rewind) ||
 			s.Scores[p]-score > 180 && lostDigit(s.Scores[p], score)
@@ -555,6 +560,9 @@ func (t *Tracker) update(r Reading) []Event {
 			continue
 		}
 		t.blocked[p] = blockedScore{}
+		if startScores[score] {
+			t.legOpen[p] = false
+		}
 		if t.rewound[p] > 0 && score != s.Scores[p] {
 			back := score == t.rewound[p]
 			t.rewound[p] = 0

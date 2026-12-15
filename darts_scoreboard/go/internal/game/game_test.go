@@ -1021,3 +1021,21 @@ func TestBreakOfThrowOncePerAppearance(t *testing.T) {
 		t.Fatalf("other caption sent %d events, want 0", n)
 	}
 }
+
+// A set won while an advert covers the board: the next frames show 501 at
+// once, which must be taken over as the new leg, not blocked as a rewind.
+func TestSetWonUnderAdvertTakesStartScores(t *testing.T) {
+	tr := NewTracker()
+	clock := time.Date(2026, 12, 15, 20, 0, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
+	feed(tr, frame(501, 501, 0, 0, 1, 0), frame(501, 501, 2, 1, 1, 0), frame(25, 20, 2, 1, 1, 0))
+	tr.logoSeen = true
+	for range 40 {
+		clock = clock.Add(time.Second)
+		tr.Update(Reading{Logo: new(bool)})
+	}
+	feedAll(tr, frame(501, 501, 0, 0, 2, 0))
+	if tr.S.Scores != [2]int{501, 501} || tr.Rejected {
+		t.Fatalf("scores %v, rejected %v", tr.S.Scores, tr.Rejected)
+	}
+}

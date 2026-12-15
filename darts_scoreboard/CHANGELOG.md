@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.5
+
+- **A set won while an advert covers the scoreboard is taken over correctly: the new start scores (501) shown when the board comes back are accepted at once, where before the old scores (like 25 and 20) stayed on the board.**
+
 ## 0.9.4
 
 - **A programme trailer in the logo's corner no longer ends the darts mode: an advert needs the scoreboard gone for 20 seconds as well as the logo (before, two checks in a row were enough, so a trailer during a replay counted as an advert).**
