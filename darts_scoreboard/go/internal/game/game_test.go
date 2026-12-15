@@ -781,6 +781,8 @@ func TestRewoundRecordingCountsNoVisitTwice(t *testing.T) {
 
 func TestAdvertFromLogo(t *testing.T) {
 	tr := NewTracker()
+	clock := time.Date(2026, 12, 15, 20, 0, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
 	on, off := true, false
 	// Each logo check is one frame.
 	check := func(r Reading, v *bool) []Event { r.Logo = v; return tr.Update(r) }
@@ -788,6 +790,7 @@ func TestAdvertFromLogo(t *testing.T) {
 	feed(tr, play)
 	check(play, &on)
 	gone := Reading{Names: play.Names}
+	clock = clock.Add(advertAfter)
 	// One check without the logo is not enough.
 	if ev := check(gone, &off); len(ev) != 0 || tr.S.Phase != PhasePlaying {
 		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
@@ -809,6 +812,7 @@ func TestAdvertFromLogo(t *testing.T) {
 		t.Fatalf("got %v", ev)
 	}
 	// Straight back to the scoreboard.
+	clock = clock.Add(advertAfter)
 	check(gone, &off)
 	check(gone, &off)
 	if ev := feed(tr, play); len(ev) != 1 || ev[0].Type != EvAdvertEnd || tr.S.Phase != PhasePlaying {
@@ -818,6 +822,8 @@ func TestAdvertFromLogo(t *testing.T) {
 
 func TestAdvertAfterMatch(t *testing.T) {
 	tr := NewTracker()
+	clock := time.Date(2026, 12, 15, 20, 0, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
 	on, off := true, false
 	check := func(r Reading, v *bool) []Event { r.Logo = v; return tr.Update(r) }
 	play := frame(501, 501, 0, 0, 0, 0)
@@ -825,8 +831,32 @@ func TestAdvertAfterMatch(t *testing.T) {
 	check(play, &on)
 	tr.S.Phase = PhaseFinished
 	gone := Reading{}
+	clock = clock.Add(advertAfter)
 	check(gone, &off)
 	if ev := check(gone, &off); len(ev) != 1 || ev[0].Type != EvAdvert || tr.S.Phase != PhaseAdvert {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+}
+
+func TestNoAdvertFromShortTrailer(t *testing.T) {
+	tr := NewTracker()
+	clock := time.Date(2026, 12, 15, 20, 0, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
+	on, off := true, false
+	check := func(r Reading, v *bool) []Event { r.Logo = v; return tr.Update(r) }
+	play := frame(501, 501, 0, 0, 0, 0)
+	feed(tr, play)
+	check(play, &on)
+	// A trailer covers the logo while the scoreboard is hidden for a replay.
+	gone := Reading{Names: play.Names}
+	clock = clock.Add(5 * time.Second)
+	check(gone, &off)
+	clock = clock.Add(5 * time.Second)
+	if ev := check(gone, &off); len(ev) != 0 || tr.S.Phase != PhasePlaying {
+		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
+	}
+	// The scoreboard returns: nothing happened.
+	if ev := feed(tr, play, play); len(ev) != 0 || tr.S.Phase != PhasePlaying {
 		t.Fatalf("got %v, phase %s", ev, tr.S.Phase)
 	}
 }

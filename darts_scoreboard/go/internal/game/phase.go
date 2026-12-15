@@ -20,6 +20,11 @@ var Phases = []string{PhaseOff, PhasePlaying, PhaseBreak, PhaseFinished, PhaseAd
 // break; replays and close-ups hide it for a few seconds all the time.
 const breakAfter = 60 * time.Second
 
+// advertAfter is how long the scoreboard must be gone, besides the logo,
+// before it counts as an advert: a programme trailer in the logo's corner
+// during a replay or close-up must not switch the darts mode off.
+const advertAfter = 20 * time.Second
+
 func (t *Tracker) phase(r Reading) []Event {
 	s := &t.S
 	// The 180 tile is match coverage too, even with the scoreboard hidden.
@@ -42,9 +47,10 @@ func (t *Tracker) phase(r Reading) []Event {
 	}
 	// Adverts: the logo, seen before in this broadcast, is gone in two
 	// checks in a row while the scoreboard is gone too. A broadcaster whose
-	// logo is never seen keeps the plain break.
+	// logo is never seen keeps the plain break. The scoreboard must be gone
+	// for advertAfter too, a trailer can cover the logo for a moment.
 	// After a match (finished) the adverts before the next one count too.
-	if (s.Phase == PhasePlaying || s.Phase == PhaseBreak || s.Phase == PhaseFinished) && !r.Overlay && t.logoSeen && t.logoGone >= 2 {
+	if (s.Phase == PhasePlaying || s.Phase == PhaseBreak || s.Phase == PhaseFinished) && !r.Overlay && t.logoSeen && t.logoGone >= 2 && t.now().Sub(t.lastOverlay) >= advertAfter {
 		s.Phase = PhaseAdvert
 		return []Event{{Type: EvAdvert}}
 	}

@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## Unreleased
+
+- **A programme trailer in the logo's corner no longer ends the darts mode: an advert needs the scoreboard gone for 20 seconds as well as the logo (before, two checks in a row were enough, so a trailer during a replay counted as an advert).**
+
 ## 0.9.3
 
 - **The winner banner is only looked for in the two minutes after the scoreboard was last on screen, not during long adverts or camera shots: the banner field cost about 190 ms once a second for the whole break.**

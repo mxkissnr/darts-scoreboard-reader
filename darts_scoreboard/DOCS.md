@@ -52,7 +52,7 @@ Events:
 | `comeback` | With `match_won`: the winner was two or more sets (legs) behind during the match | largest deficit |
 | `break_of_throw` | The scoreboard writes "BREAK OF THROW" over a player's sets, legs and score after that player won a leg the opponent started; `player` is that player. Meanwhile the player's numbers keep their last values. The leg counter is hidden under the words, so the `leg_won` of that leg can come after this event | |
 | `break_started` / `break_ended` | Scoreboard gone for over a minute during a match / back | |
-| `advert_started` / `advert_ended` | Advert break: the broadcaster's logo is gone in two checks in a row while the scoreboard is gone / logo or scoreboard back. After an advert without the scoreboard the phase is `break` until it returns (then `break_ended`) | |
+| `advert_started` / `advert_ended` | Advert break: the broadcaster's logo is gone in two checks in a row and the scoreboard has been gone for 20 seconds / logo or scoreboard back. After an advert without the scoreboard the phase is `break` until it returns (then `break_ended`) | |
 
 Example automation trigger:
 
@@ -84,7 +84,7 @@ conditions:
 - A 180 is a score drop of exactly 180, or the 180 graphic appearing when the drop itself was missed.
 - A checkout is a leg won; its value is the score the winner had left.
 - **Captions**: when words run across a player's sets, legs and score ("BREAK OF THROW"), the app reads the words instead of the numbers, keeps the numbers it had and counts no rejected reading. Other words than BREAK OF THROW give no event.
-- **Adverts**: every two seconds the app also captures a few rows at the top left and looks for the cyan line under "LIVE" in the Sport1 logo. The logo is on screen throughout the broadcast and gone during adverts (an advert may show its own logo there, but not that line). A broadcaster whose logo is never seen keeps the plain `break` phase. Sponsor clips between the adverts count as advert.
+- **Adverts**: every two seconds the app also captures a few rows at the top left and looks for the cyan line under "LIVE" in the Sport1 logo. The logo is on screen throughout the broadcast and gone during adverts (an advert may show its own logo there, but not that line). The scoreboard must be gone for 20 seconds too, so a programme trailer over the logo during a replay is no advert. A broadcaster whose logo is never seen keeps the plain `break` phase. Sponsor clips between the adverts count as advert.
 
 - **World Championship schedule** (option `world_championship`, on by default): from December to 10 January the app reads the order of play and the results from the English Wikipedia page of the PDC World Darts Championship every five minutes (via Wikipedia's API, nothing else is contacted). Volunteers update that page, usually a few minutes after a match ends, so it has results but no live scores; the match on TV is live through the scoreboard sensors. Turn the option off to make no requests outside your network.
 
