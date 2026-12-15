@@ -34,6 +34,13 @@ var version = "dev"
 
 const focusEvery = 10 * time.Second
 
+// players is what the world championship page says about its players:
+// names for correcting misread names, and country codes by full name.
+type players struct {
+	names     []string
+	countries map[string]string
+}
+
 // logoEvery is how often the broadcaster's logo is checked: a separate
 // screencap of a few rows, too slow for every frame.
 const logoEvery = 2 * time.Second
@@ -69,8 +76,8 @@ func main() {
 	if !strings.Contains(addr, ":") {
 		addr += ":5555"
 	}
-	// roster holds the qualifiers' names for correcting misread names.
-	var roster atomic.Pointer[[]string]
+	// roster holds the qualifiers' names and countries.
+	var roster atomic.Pointer[players]
 	if opts.WorldChampionship {
 		go worldChampionship(ctx, pub, &roster, opts.Favorites)
 	}
@@ -79,7 +86,7 @@ func main() {
 
 // worldChampionship publishes the schedule, results and draw of the world
 // championship every five minutes while it runs.
-func worldChampionship(ctx context.Context, pub *mqtt.Publisher, roster *atomic.Pointer[[]string], favorites []string) {
+func worldChampionship(ctx context.Context, pub *mqtt.Publisher, roster *atomic.Pointer[players], favorites []string) {
 	client := &http.Client{Timeout: 20 * time.Second}
 	ua := "darts-scoreboard-reader/" + version + " (https://github.com/mxkissnr/darts-scoreboard-reader)"
 	for {
@@ -102,7 +109,7 @@ func worldChampionship(ctx context.Context, pub *mqtt.Publisher, roster *atomic.
 const sessionLead = 10 * time.Minute
 
 func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *http.Client, ua string, now time.Time,
-	roster *atomic.Pointer[[]string], favorites []string) error {
+	roster *atomic.Pointer[players], favorites []string) error {
 	sched := struct {
 		Next         string             `json:"next"`
 		SessionLive  bool               `json:"session_live"`
@@ -140,18 +147,21 @@ func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *
 		if len(favorites) > 0 {
 			sched.FavoriteNext = schedule.NextFor(all, now, func(n string) bool { return game.IsFavorite(n, favorites) })
 		}
-		names := make([]string, 0, len(draw.Players)+128)
-		for n := range draw.Players {
-			names = append(names, n)
+		known := players{names: make([]string, 0, len(draw.Players)+128), countries: make(map[string]string, len(draw.Players))}
+		for n, p := range draw.Players {
+			known.names = append(known.names, n)
+			if p.Country != "" {
+				known.countries[n] = p.Country
+			}
 		}
 		if len(draw.Rounds) > 0 {
 			for _, s := range draw.Rounds[0] {
 				if s.Name != "" {
-					names = append(names, s.Name)
+					known.names = append(known.names, s.Name)
 				}
 			}
 		}
-		roster.Store(&names)
+		roster.Store(&known)
 		slog.Debug("world championship", "sessions", len(all), "draw", len(draw.Rounds))
 	}
 	if b, err := json.Marshal(sched); err == nil {
@@ -163,7 +173,7 @@ func publishWorldChampionship(ctx context.Context, pub *mqtt.Publisher, client *
 	return nil
 }
 
-func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts supervisor.Options, roster *atomic.Pointer[[]string]) {
+func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts supervisor.Options, roster *atomic.Pointer[players]) {
 	interval := time.Duration(opts.IntervalSeconds * float64(time.Second))
 	reader := ocr.NewReader()
 	tracker := game.NewTracker()
@@ -305,13 +315,17 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 					}
 				}(w, h)
 			}
-			if known := roster.Load(); known != nil {
+			known := roster.Load()
+			if known != nil {
 				for p := range reading.Names {
-					reading.Names[p] = game.MatchName(reading.Names[p], *known)
+					reading.Names[p] = game.MatchName(reading.Names[p], known.names)
 				}
 			}
 			for _, e := range tracker.Update(reading) {
 				e.Favorite = game.IsFavorite(e.Player, opts.Favorites)
+				if known != nil {
+					e.Country = game.EventCountry(e, known.countries)
+				}
 				slog.Info("event", "type", e.Type, "player", e.Player, "value", e.Value)
 				pub.Event(e)
 				if tour.Add(schedule.Title(time.Now()), e) {
