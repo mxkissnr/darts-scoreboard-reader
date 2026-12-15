@@ -2,14 +2,17 @@ package ocr
 
 import (
 	"context"
+	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
 )
 
@@ -189,5 +192,133 @@ func TestTakeTesseractFieldsNamesField(t *testing.T) {
 	}
 	if got := rd.TakeTesseractFields(); len(got) != 0 {
 		t.Fatalf("second TakeTesseractFields = %v, want none", got)
+	}
+}
+
+func TestCaption(t *testing.T) {
+	for _, in := range []string{"BREAK OF\nTHROW", "BREAK U\nTHROW", "BKEAK UF\nTHROW", "break of throw"} {
+		if got := caption(in); got != game.BreakOfThrow {
+			t.Errorf("caption(%q) = %q, want %q", in, got, game.BreakOfThrow)
+		}
+	}
+	if got := caption(""); got != "?" {
+		t.Errorf("caption(\"\") = %q, want ?", got)
+	}
+	if got := caption("GAME\n SHOT "); got != "GAME SHOT" {
+		t.Errorf("caption(GAME SHOT) = %q", got)
+	}
+}
+
+func TestCaptionShown(t *testing.T) {
+	const w, h = 1920, 1080
+	scale := func(r image.Rectangle) image.Rectangle { return layout.Scale(r, w, h) }
+	dark := color.RGBA{30, 30, 30, 255}
+
+	digits := fillImage(w, h, dark)
+	for p := range 2 {
+		n := layout.Numbers(p)
+		for _, x := range [][2]int{{3305, 3325}, {3415, 3440}, {3530, 3570}} {
+			r := scale(image.Rect(x[0], n.Min.Y, x[1], n.Max.Y))
+			draw.Draw(digits, r, image.NewUniform(color.RGBA{220, 220, 220, 255}), image.Point{}, draw.Src)
+		}
+	}
+	for p := range 2 {
+		if captionShown(digits, w, h, p) {
+			t.Errorf("digits only: captionShown(%d) = true", p)
+		}
+	}
+
+	words := fillImage(w, h, dark)
+	n0 := layout.Numbers(0)
+	draw.Draw(words, scale(image.Rect(3305, n0.Min.Y, 3325, n0.Max.Y)), image.NewUniform(color.RGBA{220, 220, 220, 255}), image.Point{}, draw.Src)
+	n := scale(layout.Numbers(1))
+	third := n.Dy() / 5
+	for _, y := range []int{n.Min.Y, n.Max.Y - third} {
+		draw.Draw(words, image.Rect(n.Min.X, y, n.Max.X, y+third), image.NewUniform(color.RGBA{220, 220, 220, 255}), image.Point{}, draw.Src)
+	}
+	if !captionShown(words, w, h, 1) {
+		t.Error("caption across player 1: captionShown(1) = false")
+	}
+	if captionShown(words, w, h, 0) {
+		t.Error("caption across player 1: captionShown(0) = true")
+	}
+}
+
+// upscaleBand returns the scoreboard band of a 1080p frame scaled up 2x
+// (nearest neighbour) at its 4K screen position, like the golden bands.
+func upscaleBand(src image.Image) *image.RGBA {
+	dst := image.NewRGBA(layout.Band)
+	b := src.Bounds()
+	for y := dst.Rect.Min.Y; y < dst.Rect.Max.Y; y++ {
+		for x := dst.Rect.Min.X; x < dst.Rect.Max.X; x++ {
+			dst.Set(x, y, src.At(b.Min.X+x/2, b.Min.Y+y/2))
+		}
+	}
+	return dst
+}
+
+func TestGoldenBreakOfThrow(t *testing.T) {
+	if _, err := os.Stat("testdata/break_1080p_028.png"); err != nil {
+		t.Skip("no local testdata (broadcast crops are not committed)")
+	}
+	needTesseract(t)
+	prime := func(tr *game.Tracker, score int) {
+		r := game.Reading{
+			Names:   [2]string{"Menzies", "Drayton"},
+			Sets:    [2]*int{num("0"), num("0")},
+			Legs:    [2]*int{num("0"), num("0")},
+			Scores:  [2]*int{num("501"), &score},
+			Header:  "Round 1 - First to 3",
+			Overlay: true,
+		}
+		tr.Update(r)
+		tr.Update(r)
+	}
+	for _, mode := range []string{"1080p", "4K"} {
+		t.Run(mode, func(t *testing.T) {
+			rd := NewReader()
+			tr := game.NewTracker()
+			s501 := 501
+			prime(tr, s501)
+			prime(tr, 32)
+			var ev []game.Event
+			for i := 28; i <= 32; i++ {
+				img := loadPNG(t, fmt.Sprintf("testdata/break_1080p_%03d.png", i))
+				w, h := 1920, 1080
+				if mode == "4K" {
+					img, w, h = upscaleBand(img), 3840, 2160
+				}
+				r, overlay, err := rd.Frame(context.Background(), img, w, h)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !overlay || !r.Overlay {
+					t.Fatalf("frame %d: overlay not seen", i)
+				}
+				if r.Caption[1] != game.BreakOfThrow || r.Caption[0] != "" {
+					t.Errorf("frame %d: captions %q", i, r.Caption)
+				}
+				if r.Sets[1] != nil || r.Legs[1] != nil || r.Scores[1] != nil {
+					t.Errorf("frame %d: player 1 numbers read under the caption", i)
+				}
+				if r.Names != [2]string{"Menzies", "Drayton"} {
+					t.Errorf("frame %d: names %q", i, r.Names)
+				}
+				if r.Sets[0] == nil || r.Legs[0] == nil || r.Scores[0] == nil || *r.Sets[0] != 0 || *r.Legs[0] != 0 || *r.Scores[0] != 501 {
+					t.Errorf("frame %d: player 0 not read as 0/0/501", i)
+				}
+				ev = append(ev, tr.Update(r)...)
+				if tr.Rejected {
+					t.Errorf("frame %d: reading rejected", i)
+				}
+			}
+			if tr.S.Scores != [2]int{501, 32} {
+				t.Errorf("scores %v, want [501 32]", tr.S.Scores)
+			}
+			want := []game.Event{{Type: "break_of_throw", Player: "Drayton"}}
+			if fmt.Sprint(ev) != fmt.Sprint(want) {
+				t.Errorf("events %v, want %v", ev, want)
+			}
+		})
 	}
 }
