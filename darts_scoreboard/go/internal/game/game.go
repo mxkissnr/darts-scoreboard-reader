@@ -91,6 +91,9 @@ type Event struct {
 	Value  int    `json:"value,omitempty"`
 	// Favorite is set by the caller when the player is a favourite.
 	Favorite bool `json:"favorite,omitempty"`
+	// Country is set by the caller for match_won and match_started, see
+	// EventCountry.
+	Country string `json:"country,omitempty"`
 }
 
 // Event types.
