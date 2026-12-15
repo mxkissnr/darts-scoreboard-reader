@@ -1,12 +1,16 @@
 package ocr
 
 import (
+	"context"
 	"image"
 	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
 )
 
 func TestCheckout(t *testing.T) {
@@ -145,5 +149,45 @@ func TestTileShown(t *testing.T) {
 		if got := TileShown(band(t, f, tile), 3840, 2160); got != want {
 			t.Errorf("%s: tile %v, want %v", id, got, want)
 		}
+	}
+}
+
+func fillImage(w, h int, c color.Color) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.Set(x, y, c)
+		}
+	}
+	return img
+}
+
+func TestTakeTesseractFieldsSkipsCacheHit(t *testing.T) {
+	img := fillImage(100, 40, color.RGBA{30, 30, 30, 255})
+	field := layout.Field{Name: "header", Kind: layout.Text}
+	r := img.Bounds()
+	rd := NewReader()
+	bin, w, h := binarize(img, r)
+	rd.cache["header"] = cached{bin: bin, w: w, h: h, text: "First to 3"}
+	text, err := rd.Read(context.Background(), img, field, r)
+	if err != nil || text != "First to 3" {
+		t.Fatalf("Read = %q, %v", text, err)
+	}
+	if got := rd.TakeTesseractFields(); len(got) != 0 {
+		t.Fatalf("TakeTesseractFields = %v, want none", got)
+	}
+}
+
+func TestTakeTesseractFieldsNamesField(t *testing.T) {
+	needTesseract(t)
+	img := fillImage(200, 40, color.White)
+	field := layout.Field{Name: "p1_name", Kind: layout.Text}
+	rd := NewReader()
+	_, _ = rd.Read(context.Background(), img, field, img.Bounds())
+	if got := rd.TakeTesseractFields(); !slices.Equal(got, []string{"p1_name"}) {
+		t.Fatalf("TakeTesseractFields = %v, want [p1_name]", got)
+	}
+	if got := rd.TakeTesseractFields(); len(got) != 0 {
+		t.Fatalf("second TakeTesseractFields = %v, want none", got)
 	}
 }
