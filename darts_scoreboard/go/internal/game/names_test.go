@@ -1,6 +1,10 @@
 package game
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
 
 func TestMatchName(t *testing.T) {
 	known := []string{"Luke Littler", "Michael van Gerwen", "Ryan Joyce", "Danny Noppert", "Ricky Evans", "Rob Cross", "Callan Rydz", "Wesley Plaisier", "Lee Evans"}
@@ -63,5 +67,57 @@ func TestTournament(t *testing.T) {
 	}
 	if !tr.Add("2028_PDC", Event{Type: EvVisit}) || tr != (Tournament{Edition: "2028_PDC"}) {
 		t.Fatalf("no reset: %+v", tr)
+	}
+}
+
+var testCountries = map[string]string{
+	"Luke Littler": "ENG", "Michael van Gerwen": "NED", "Michael Smith": "ENG",
+	"Ross Smith": "ENG", "Gerwyn Price": "WAL", "Dirk Price": "BEL",
+}
+
+func TestCountry(t *testing.T) {
+	cases := map[string]string{
+		"Littler":      "ENG",
+		"Van Gerwen":   "NED",
+		"luke littler": "ENG",
+		"Smith":        "ENG", // two matches, same code
+		"Price":        "",    // two matches, different codes
+		"Anderson":     "",    // unknown
+		"":             "",
+	}
+	for name, want := range cases {
+		if got := Country(name, testCountries); got != want {
+			t.Errorf("Country(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if got := Country("Littler", nil); got != "" {
+		t.Errorf("Country with nil map = %q", got)
+	}
+}
+
+func TestEventCountry(t *testing.T) {
+	cases := []struct {
+		e    Event
+		want string
+	}{
+		{Event{Type: EvMatchWon, Player: "Littler"}, "ENG"},
+		{Event{Type: EvMatchWon, Player: "Anderson"}, ""},
+		{Event{Type: EvStarted, Player: "Littler vs Van Gerwen"}, "ENG vs NED"},
+		{Event{Type: EvStarted, Player: "Littler vs Anderson"}, "ENG vs "},
+		{Event{Type: EvStarted, Player: "Anderson vs Clayton"}, ""},
+		{Event{Type: Ev180, Player: "Littler"}, ""},
+	}
+	for _, c := range cases {
+		if got := EventCountry(c.e, testCountries); got != c.want {
+			t.Errorf("EventCountry(%s %q) = %q, want %q", c.e.Type, c.e.Player, got, c.want)
+		}
+	}
+	b, _ := json.Marshal(Event{Type: EvMatchWon, Player: "Littler", Country: "ENG"})
+	if !strings.Contains(string(b), `"country":"ENG"`) {
+		t.Errorf("country missing: %s", b)
+	}
+	b, _ = json.Marshal(Event{Type: EvMatchWon, Player: "Anderson"})
+	if strings.Contains(string(b), `"country"`) {
+		t.Errorf("empty country not omitted: %s", b)
 	}
 }
