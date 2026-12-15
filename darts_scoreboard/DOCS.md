@@ -30,13 +30,13 @@ One device, **Darts Scoreboard**, with:
 | `sensor.darts_scoreboard_phase` | `off` (no watched app in front), `playing`, `break` (scoreboard gone for over a minute during a match), `finished` (match won), `advert` (the broadcaster's logo is gone during a match, see below) |
 | `binary_sensor.darts_scoreboard_p1_on_finish` | Score can be checked out (170 or less, no bogey number) |
 | `binary_sensor.darts_scoreboard_overlay` | Scoreboard currently on screen |
-| `event.darts_scoreboard_event` | see below, each with `player` and `value`, and `favorite: true` for a favourite player |
+| `event.darts_scoreboard_event` | see below, each with `player` and `value`, and `favorite: true` for a favourite player. During the world championship `match_won` also carries `country`, the winner's three-letter code from the Wikipedia list of qualifiers (the `players` attribute of `sensor.darts_scoreboard_wm_bracket`, e.g. ENG, NED); a player not on the list, or a name read from the scoreboard that fits two listed players of different countries, has no `country` (read it with `default('')`) |
 
 Events:
 
 | Event | When | `value` |
 |---|---|---|
-| `match_started` | A new pair of players shows up (also when the app starts during a match); `player` is "A vs B". A match first seen part-way through (sets, legs or a score already played) sends no other game events for its first 30 seconds: a look back at earlier matches shows their winning legs. When the previous match comes back within 30 minutes, it goes on with its counts and sends no `match_started` | |
+| `match_started` | A new pair of players shows up (also when the app starts during a match); `player` is "A vs B". `country` is "ENG vs NED" in the same order, with an empty side for an unknown player (none when both are unknown). A match first seen part-way through (sets, legs or a score already played) sends no other game events for its first 30 seconds: a look back at earlier matches shows their winning legs. When the previous match comes back within 30 minutes, it goes on with its counts and sends no `match_started` | |
 | `visit` | A player's score dropped | points scored |
 | `180` | A visit of 180 (or the 180 graphic when the score change was missed) | player's 180s this match |
 | `set_dart` / `match_dart` | A player gets on a finish in a leg that would win the set / match | score left |
