@@ -80,6 +80,14 @@ func distance(a, b string, limit int) int {
 	return prev[len(rb)]
 }
 
+// samePlayer says whether two lower-case, trimmed names are the same
+// player: equal, or one is a trailing part of the other ("littler" and
+// "luke littler"; the scoreboard shows the surname, Wikipedia and the
+// favourites option the full name).
+func samePlayer(a, b string) bool {
+	return a == b || strings.HasSuffix(a, " "+b) || strings.HasSuffix(b, " "+a)
+}
+
 // IsFavorite says whether a name from an event is one of the favourites.
 // A favourite may be given as full name or surname; the scoreboard shows
 // the surname, the schedule the full name. "A vs B" (match_started) counts
@@ -94,9 +102,49 @@ func IsFavorite(name string, favorites []string) bool {
 	}
 	for _, f := range favorites {
 		f = strings.ToLower(strings.TrimSpace(f))
-		if f != "" && (f == name || strings.HasSuffix(f, " "+name) || strings.HasSuffix(name, " "+f)) {
+		if f != "" && samePlayer(f, name) {
 			return true
 		}
 	}
 	return false
+}
+
+// Country returns the country code (as on Wikipedia, e.g. ENG, NED) of a
+// player name from an event, looked up in countries (full name to code,
+// the world championship's list of qualifiers). It is "" when no listed
+// player matches, or when several match with different codes.
+func Country(name string, countries map[string]string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "" {
+		return ""
+	}
+	code := ""
+	for full, c := range countries {
+		if !samePlayer(strings.ToLower(strings.TrimSpace(full)), name) {
+			continue
+		}
+		if code != "" && c != code {
+			return ""
+		}
+		code = c
+	}
+	return code
+}
+
+// EventCountry is the country field of an event: the winner's code for
+// match_won, both codes as "A vs B" for match_started (an unknown side
+// empty), and "" for other events or when no player is known.
+func EventCountry(e Event, countries map[string]string) string {
+	switch e.Type {
+	case EvMatchWon:
+		return Country(e.Player, countries)
+	case EvStarted:
+		a, b, _ := strings.Cut(e.Player, " vs ")
+		ca, cb := Country(a, countries), Country(b, countries)
+		if ca == "" && cb == "" {
+			return ""
+		}
+		return ca + " vs " + cb
+	}
+	return ""
 }
