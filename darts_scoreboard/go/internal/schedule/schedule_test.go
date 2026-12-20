@@ -156,3 +156,23 @@ func TestNextFor(t *testing.T) {
 		t.Fatalf("no favourite: %+v", got)
 	}
 }
+
+// Rows that name the players with {{PDCFlag}}: b=1 marks the winner.
+func TestParsePDCFlagRows(t *testing.T) {
+	s := Parse(`==Schedule==
+|title=Sunday, 20 December 2026}}
+|+ '''Afternoon session (12:30 [[Greenwich Mean Time|GMT]])'''
+| '''68''' || rowspan="2" | 2 || {{PDCFlag|Joe Cullen|avg=96.34}} || {{dart score|0|3}} || {{PDCFlag|Scott Williams|avg=93.85|b=1}} || {{dart score|1|3}}
+|-
+| '''78''' || {{PDCFlag|Joe Hunt|avg=}} || || {{PDCFlag|Archie Self|avg=}} || ||
+`)
+	if len(s) != 1 || len(s[0].Matches) != 2 {
+		t.Fatalf("%+v", s)
+	}
+	if m := s[0].Matches[0]; m.P1 != "Joe Cullen" || m.P2 != "Scott Williams" || m.Winner != 2 {
+		t.Errorf("played: %+v", m)
+	}
+	if m := s[0].Matches[1]; m.P1 != "Joe Hunt" || m.P2 != "Archie Self" || m.Winner != 0 || m.S1 != nil {
+		t.Errorf("open: %+v", m)
+	}
+}

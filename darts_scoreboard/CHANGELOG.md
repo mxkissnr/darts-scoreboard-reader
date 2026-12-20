@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.9
+
+- **The World Championship order of play shows the player names and winners again. Wikipedia changed how it writes the names, so from the second round on every match showed as open.**
+
 ## 0.9.8
 
 - **Faster light effects at the end of a set or match: when one frame carries several game events (set won, match won, leg won, checkout), only the biggest one is sent to Home Assistant as an event. The lights play their effects one after the other, so the match celebration used to wait up to 15 seconds behind the effects of the lesser events. The tournament statistics still count every event.**

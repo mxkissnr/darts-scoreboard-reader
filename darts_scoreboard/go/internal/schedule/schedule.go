@@ -147,8 +147,11 @@ func Parse(page string) []Session {
 	return out
 }
 
-// player cleans a name cell; bold marks the winner.
+// player cleans a name cell; bold (or b=1 in {{PDCFlag}}) marks the winner.
 func player(cell string) (string, bool) {
+	if flagRe.MatchString(cell) {
+		return flagName(cell), strings.Contains(cell, "|b=1") || strings.Contains(cell, "'''")
+	}
 	cell = attrRe.ReplaceAllString(cell, "")
 	won := strings.Contains(cell, "'''")
 	cell = strings.ReplaceAll(cell, "'''", "")
