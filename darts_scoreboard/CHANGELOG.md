@@ -2,6 +2,10 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.11
+
+- **Highlights of the same match no longer set off the effects again: when the sets on the scoreboard go back, the break is showing an earlier set, and no game events are sent for 30 seconds.**
+
 ## 0.9.10
 
 - **Scores with touching digits are read correctly: 441 or 401 could be read as 41 for a whole visit, which gave wrong averages, false `no_score` events and false set and match darts.**

@@ -234,7 +234,8 @@ type Tracker struct {
 	// legsReset says a set was won and the legs have not gone back to 0
 	// yet: the board may show that only after a break or an advert.
 	legsReset [2]bool
-	// recapSince is when a new pair of players appeared; until the match
+	// recapSince is when a new pair of players appeared or the sets went
+	// back (highlights of the same match); until the match
 	// shows a fresh start or recapWindow has passed, its game events are
 	// muted (see muteRecap).
 	recapSince time.Time
@@ -428,6 +429,12 @@ func (t *Tracker) update(r Reading) []Event {
 		setsOK[p] = setsOK[p] && sets[p] <= maxCount &&
 			(!t.known[k] || sets[p] == s.Sets[p] || sets[p] == s.Sets[p]+1)
 		if read && !setsOK[p] && t.resyncCount(k, sets[p]) {
+			if sets[p] < s.Sets[p] {
+				// Sets are never taken away: the break shows an earlier set
+				// again, and its winning leg must not set off the effects
+				// a second time.
+				t.recapSince = t.now()
+			}
 			s.Sets[p] = sets[p]
 			continue
 		}

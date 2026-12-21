@@ -36,7 +36,7 @@ Events:
 
 | Event | When | `value` |
 |---|---|---|
-| `match_started` | A new pair of players shows up (also when the app starts during a match); `player` is "A vs B". `country` is "ENG vs NED" in the same order, with an empty side for an unknown player (none when both are unknown). A match first seen part-way through (sets, legs or a score already played) sends no other game events for its first 30 seconds: a look back at earlier matches shows their winning legs. When the previous match comes back within 30 minutes, it goes on with its counts and sends no `match_started` | |
+| `match_started` | A new pair of players shows up (also when the app starts during a match); `player` is "A vs B". `country` is "ENG vs NED" in the same order, with an empty side for an unknown player (none when both are unknown). A match first seen part-way through (sets, legs or a score already played) sends no other game events for its first 30 seconds: a look back at earlier matches shows their winning legs. The same applies when the sets go back, which means highlights of an earlier set. When the previous match comes back within 30 minutes, it goes on with its counts and sends no `match_started` | |
 | `visit` | A player's score dropped | points scored |
 | `180` | A visit of 180 (or the 180 graphic when the score change was missed) | player's 180s this match |
 | `set_dart` / `match_dart` | A player gets on a finish in a leg that would win the set / match | score left |

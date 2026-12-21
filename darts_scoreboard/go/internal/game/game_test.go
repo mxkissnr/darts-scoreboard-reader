@@ -928,6 +928,35 @@ func TestRecapIsMuted(t *testing.T) {
 	}
 }
 
+func TestHighlightsOfSameMatchAreMuted(t *testing.T) {
+	recapWindow = 30 * time.Second
+	defer func() { recapWindow = 0 }()
+	now := time.Date(2026, 12, 21, 23, 0, 0, 0, time.UTC)
+	tr := NewTracker()
+	tr.now = func() time.Time { return now }
+	feedAll(tr, frame(501, 501, 0, 0, 0, 0), frame(420, 443, 2, 2, 1, 2))
+	now = now.Add(time.Minute)
+	feedAll(tr, frame(420, 443, 2, 2, 1, 2))
+	// The break shows how the second set was won: 146 checked out.
+	recap := frame(20, 146, 1, 2, 0, 1)
+	ev := feedAll(tr, recap)
+	now = now.Add(4 * time.Second)
+	ev = append(ev, feedAll(tr, recap)...)
+	now = now.Add(4 * time.Second)
+	ev = append(ev, feedAll(tr, frame(501, 501, 0, 0, 0, 2))...)
+	if len(ev) != 0 {
+		t.Fatalf("highlights gave %v", types(ev))
+	}
+	if tr.S.Sets != [2]int{0, 2} {
+		t.Fatalf("sets %v: the highlight was not followed", tr.S.Sets)
+	}
+	// Half a minute later events count again.
+	now = now.Add(30 * time.Second)
+	if ev := feedAll(tr, frame(441, 501, 0, 0, 0, 2)); !slices.Contains(types(ev), EvVisit) {
+		t.Fatalf("still muted: %v", types(ev))
+	}
+}
+
 func TestLegsResetAfterLongBreak(t *testing.T) {
 	now := time.Date(2026, 12, 14, 19, 40, 0, 0, time.UTC)
 	tr := NewTracker()
