@@ -679,10 +679,12 @@ func TestBreakNeedsTwoFrames(t *testing.T) {
 }
 
 func TestLostDigitIsNoScore(t *testing.T) {
+	holdDrops = true
+	defer func() { holdDrops = false }()
 	tr := NewTracker()
 	clock := time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)
 	tr.now = func() time.Time { return clock }
-	feed(tr, frame(501, 501, 2, 0, 0, 0), frame(310, 501, 2, 0, 0, 0))
+	feed(tr, frame(501, 501, 2, 0, 0, 0), frame(410, 501, 2, 0, 0, 0), frame(310, 501, 2, 0, 0, 0))
 	// 310 read as 30 for two frames: a drop of 280 is no visit.
 	if ev := feed(tr, frame(30, 501, 2, 0, 0, 0)); len(ev) != 0 || tr.S.Scores[0] != 310 {
 		t.Fatalf("got %v, score %d", ev, tr.S.Scores[0])
@@ -692,8 +694,22 @@ func TestLostDigitIsNoScore(t *testing.T) {
 	if ev := feed(tr, frame(30, 501, 2, 0, 0, 0)); tr.S.Scores[0] != 30 {
 		t.Fatalf("got %v, score %d", ev, tr.S.Scores[0])
 	}
-	if !lostDigit(310, 30) || !lostDigit(117, 17) || lostDigit(501, 40) || lostDigit(310, 210) {
-		t.Fatal("lostDigit")
+}
+
+func TestImpossibleDropIsNoSetDart(t *testing.T) {
+	holdDrops = true
+	defer func() { holdDrops = false }()
+	tr := NewTracker()
+	clock := time.Date(2026, 12, 21, 21, 49, 0, 0, time.UTC)
+	tr.now = func() time.Time { return clock }
+	feed(tr, frame(501, 501, 2, 0, 0, 0))
+	// 441 read as 41 for a moment: no set dart, and the visit of 60 counts.
+	if ev := feedAll(tr, frame(41, 501, 2, 0, 0, 0)); len(ev) != 0 || tr.S.Scores[0] != 501 {
+		t.Fatalf("got %v, score %d", ev, tr.S.Scores[0])
+	}
+	ev := feedAll(tr, frame(441, 501, 2, 0, 0, 0))
+	if len(ev) != 1 || ev[0].Type != EvVisit || ev[0].Value != 60 {
+		t.Fatalf("got %v", ev)
 	}
 }
 
@@ -875,6 +891,7 @@ func TestMain(m *testing.M) {
 	// Most tests start part-way through a match; TestRecapIsMuted sets the
 	// real window.
 	recapWindow = 0
+	holdDrops = false
 	os.Exit(m.Run())
 }
 
@@ -1051,6 +1068,11 @@ func TestSupersededKeepsOnlyTheBiggestEffect(t *testing.T) {
 	want = []bool{false, true, true, false}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("set frame: got %v, want %v", got, want)
+	}
+	got = Superseded([]Event{{Type: EvNoScore}, {Type: EvCheckout}, {Type: EvHighFinish}, {Type: EvLegWon}})
+	want = []bool{false, true, false, true}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("high finish frame: got %v, want %v", got, want)
 	}
 	got = Superseded([]Event{{Type: EvCheckout}, {Type: EvLegWon}})
 	if got[0] || got[1] {

@@ -281,7 +281,9 @@ func TestGoldenBreakOfThrow(t *testing.T) {
 			tr := game.NewTracker()
 			s501 := 501
 			prime(tr, s501)
-			prime(tr, 32)
+			for _, score := range []int{321, 141, 32} { // no visit takes off more than 180
+				prime(tr, score)
+			}
 			var ev []game.Event
 			for i := 28; i <= 32; i++ {
 				img := loadPNG(t, fmt.Sprintf("testdata/break_1080p_%03d.png", i))

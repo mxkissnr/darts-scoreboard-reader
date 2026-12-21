@@ -153,11 +153,13 @@ const (
 // same frame makes its light effect pointless. A match ends in one frame
 // with set_won, match_won, leg_won and checkout; the lights play their
 // effects one after the other, so the match celebration came 15 seconds
-// late. The events still count for the statistics, only the effect of the
+// late; the leg effect after a high finish held up the next 180 by four
+// seconds. The events still count for the statistics, only the effect of the
 // lesser ones is skipped (see the publish loop in main).
 func Superseded(ev []Event) []bool {
-	var match, set bool
+	var match, set, high bool
 	for _, e := range ev {
+		high = high || e.Type == EvHighFinish
 		match = match || e.Type == EvMatchWon
 		set = set || e.Type == EvSetWon
 	}
@@ -165,7 +167,7 @@ func Superseded(ev []Event) []bool {
 	for i, e := range ev {
 		switch e.Type {
 		case EvLegWon, EvCheckout:
-			out[i] = match || set
+			out[i] = match || set || high
 		case EvSetWon, EvHighFinish:
 			out[i] = match
 		}
@@ -280,6 +282,10 @@ type blockedScore struct {
 // frames during a graphic transition) would otherwise block every correct
 // reading until the next leg.
 const resyncAfter = 3 * time.Second
+
+// holdDrops says that a drop of more than 180 waits for resyncAfter too. A
+// variable for the tests, which mostly jump straight to the scores they need.
+var holdDrops = true
 
 // NewTracker returns an empty tracker.
 func NewTracker() *Tracker {
@@ -544,10 +550,10 @@ func (t *Tracker) update(r Reading) []Event {
 			visited[p] = true
 			continue
 		}
-		// A score only rises when a leg starts. A drop of more than 180
-		// that is the old score with one digit lost (310 read as 30: the
-		// thin "1" goes missing) is a misread too. Both are taken over only
-		// after staying on screen for resyncAfter.
+		// A score only rises when a leg starts, and no visit takes off more
+		// than 180: that is a misread (310 as 30, 501 to 41) or visits missed
+		// while the scoreboard was hidden. Both are taken over only after
+		// staying on screen for resyncAfter.
 		//
 		// A rise to the start score belongs to a new leg only when the leg
 		// counter moved or a player was in checkout range. Otherwise the
@@ -556,7 +562,7 @@ func (t *Tracker) update(r Reading) []Event {
 		newLeg := legWon[0] || legWon[1] || t.legOpen[p] || t.lastLow[0] > 0 || t.lastLow[1] > 0
 		rewind := score > s.Scores[p] && startScores[score] && !newLeg
 		jump := score > s.Scores[p] && (!startScores[score] || rewind) ||
-			s.Scores[p]-score > 180 && lostDigit(s.Scores[p], score)
+			holdDrops && s.Scores[p]-score > 180
 		if t.known[k] && jump {
 			if rewind {
 				// The replay shows the 180 tile again; it was counted.
@@ -740,20 +746,6 @@ func (t *Tracker) legEnded(r Reading, v *int, k string, cur int) bool {
 	start := *r.Scores[0]
 	return start == *r.Scores[1] && startScores[start] &&
 		(s.Scores[0] != start || s.Scores[1] != start)
-}
-
-// lostDigit says whether b is a with exactly one digit left out.
-func lostDigit(a, b int) bool {
-	as, bs := strconv.Itoa(a), strconv.Itoa(b)
-	if len(as) != len(bs)+1 {
-		return false
-	}
-	for i := range as {
-		if as[:i]+as[i+1:] == bs {
-			return true
-		}
-	}
-	return false
 }
 
 func key(f string, p int) string { return f + strconv.Itoa(p) }

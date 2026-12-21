@@ -2,6 +2,12 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.10
+
+- **Scores with touching digits are read correctly: 441 or 401 could be read as 41 for a whole visit, which gave wrong averages, false `no_score` events and false set and match darts.**
+- **A score that drops by more than 180 is never taken over at once: no visit scores that much, so it has to stay on screen for three seconds first.**
+- **After a checkout of 100 or more only `high_finish` is sent to Home Assistant, not `checkout` and `leg_won` as well: the leg effect used to follow the high finish effect and held up the next 180 by about four seconds. The statistics still count every event.**
+
 ## 0.9.9
 
 - **The World Championship order of play shows the player names and winners again. Wikipedia changed how it writes the names, so from the second round on every match showed as open.**

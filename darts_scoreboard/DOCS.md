@@ -41,7 +41,7 @@ Events:
 | `180` | A visit of 180 (or the 180 graphic when the score change was missed) | player's 180s this match |
 | `set_dart` / `match_dart` | A player gets on a finish in a leg that would win the set / match | score left |
 | `checkout` | Leg won; the score the winner had left | checkout |
-| `high_finish` | Checkout of 100 or more | checkout |
+| `high_finish` | Checkout of 100 or more; sent instead of the `checkout` and `leg_won` of that leg | checkout |
 | `leg_won`, `set_won`, `match_won` | Counters moved; the match format comes from the scoreboard header ("First to 3", or "Best of 5" read as first to 3); in the deciding set a player needs two clear legs, with a sudden-death leg at two legs past the usual count (world championship rule) | `leg_won`: 0, or 1 / 2 when the same leg also won the set / match; sets for `set_won` |
 | `nine_darter` | A leg seen from 501 won in three visits | checkout |
 | `no_score` | A visit that left the score unchanged (bust or no score). Visits alternate, so it is inferred when the same player scores twice in a row, or wins the leg right after their own visit; it can come one visit late. Not inferred when both scores changed while the scoreboard was hidden | |

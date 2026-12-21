@@ -173,7 +173,10 @@ func (rd *Reader) Read(ctx context.Context, img image.Image, f layout.Field, r i
 		if err == nil {
 			err = errAgain
 		}
-		if again != text {
+		// With touching digits both readings can lose the same one ("441" as
+		// "41"): the number then has fewer digits than the field.
+		parts, touching := splitGlyphs(bin, w, h)
+		if again != text || touching && len(text) < len(parts) {
 			text = ""
 		} else if err == nil {
 			rd.patterns(f.Name).learn(bin, w, h, text)

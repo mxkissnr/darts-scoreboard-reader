@@ -76,3 +76,37 @@ func TestGlyphsLearnOnlyMatchingCount(t *testing.T) {
 		t.Fatal("learned from a reading with a lost digit")
 	}
 }
+
+// touching removes the empty columns between the digits of a field, so that
+// they form one glyph.
+func touching(num string) ([]bool, int, int) {
+	bin, w, h := field(num)
+	var cols []int
+	for x := 0; x < w; x++ {
+		if colInk(bin, w, h, x) {
+			cols = append(cols, x)
+		}
+	}
+	out := make([]bool, len(cols)*h)
+	for y := 0; y < h; y++ {
+		for i, x := range cols {
+			out[y*len(cols)+i] = bin[y*w+x]
+		}
+	}
+	return out, len(cols), h
+}
+
+func TestTouchingDigitsAreCut(t *testing.T) {
+	bin, w, h := touching("44")
+	parts, cut := splitGlyphs(bin, w, h)
+	if len(parts) != 2 || !cut {
+		t.Fatalf("44: %d parts, cut %v", len(parts), cut)
+	}
+	var g glyphs
+	// tesseract read 441 as 41: the merged 44 must not become a 4.
+	bin, w, h = touching("441")
+	g.learn(bin, w, h, "41")
+	if g.patterns[4] != nil {
+		t.Fatal("learned from touching digits with one lost")
+	}
+}

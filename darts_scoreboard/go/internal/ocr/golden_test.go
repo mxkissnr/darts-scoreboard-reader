@@ -194,8 +194,14 @@ func TestGoldenLearnedDigits(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := summary(r, overlay, false); got != want[id] {
-				t.Errorf("round %d %s\n got: %s\nwant: %s", round, id, got, want[id])
+			w := want[id]
+			if round == 1 && id == "231614" {
+				// tesseract alone reads nothing in the touching "41"; cut
+				// apart, the learned patterns read it.
+				w = strings.Replace(w, "1/2/-", "1/2/41", 1)
+			}
+			if got := summary(r, overlay, false); got != w {
+				t.Errorf("round %d %s\n got: %s\nwant: %s", round, id, got, w)
 			}
 		}
 	}

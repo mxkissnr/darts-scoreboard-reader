@@ -97,7 +97,16 @@ func (g *glyphs) learn(bin []bool, w, h int, text string) {
 
 // segment splits a binarized field into glyphs at the columns without ink,
 // drops specks of video noise and scales each glyph to its own bounding box.
+// Digits that touch ("44", "41", "79" in the broadcast's bold font) are cut
+// apart: taken as one glyph, a "441" that tesseract read as "41" taught the
+// merged "44" as a "4", and every later 441 was read as 41.
 func segment(bin []bool, w, h int) []glyph {
+	parts, _ := splitGlyphs(bin, w, h)
+	return parts
+}
+
+// splitGlyphs is segment that also reports whether touching digits were cut.
+func splitGlyphs(bin []bool, w, h int) (parts []glyph, touching bool) {
 	ink := func(x0, x1, y int) bool {
 		for x := x0; x < x1; x++ {
 			if bin[y*w+x] {
@@ -106,7 +115,6 @@ func segment(bin []bool, w, h int) []glyph {
 		}
 		return false
 	}
-	var parts []glyph
 	x := 0
 	for x < w {
 		for x < w && !colInk(bin, w, h, x) {
@@ -131,17 +139,47 @@ func segment(bin []bool, w, h int) []glyph {
 		if (y1-y0)*3 < h {
 			continue
 		}
-		var gl glyph
-		for gy := 0; gy < glyphH; gy++ {
-			sy := y0 + gy*(y1-y0)/glyphH
-			for gx := 0; gx < glyphW; gx++ {
-				sx := x0 + gx*(x-x0)/glyphW
-				gl[gy*glyphW+gx] = bin[sy*w+sx]
+		for x0 < x {
+			end := x
+			if tooWide(x-x0, y1-y0) {
+				end = thinnest(bin, w, y0, y1, x0+(y1-y0)/3, x-(y1-y0)/3)
+				touching = true
+			}
+			var gl glyph
+			for gy := 0; gy < glyphH; gy++ {
+				sy := y0 + gy*(y1-y0)/glyphH
+				for gx := 0; gx < glyphW; gx++ {
+					sx := x0 + gx*(end-x0)/glyphW
+					gl[gy*glyphW+gx] = bin[sy*w+sx]
+				}
+			}
+			parts = append(parts, gl)
+			x0 = end
+		}
+	}
+	return parts, touching
+}
+
+// tooWide says whether a glyph is more than one digit: the widest digit
+// (the 4) is 0.95 times as wide as high, the narrowest pair ("41") 1.3.
+func tooWide(w, h int) bool { return w*10 > h*11 }
+
+// thinnest returns the column of x0..x1 with the least ink: where two
+// touching digits meet.
+func thinnest(bin []bool, w, y0, y1, x0, x1 int) int {
+	best, least := x0, y1-y0+1
+	for x := x0; x < x1; x++ {
+		n := 0
+		for y := y0; y < y1; y++ {
+			if bin[y*w+x] {
+				n++
 			}
 		}
-		parts = append(parts, gl)
+		if n < least {
+			best, least = x, n
+		}
 	}
-	return parts
+	return best
 }
 
 func colInk(bin []bool, w, h, x int) bool {
