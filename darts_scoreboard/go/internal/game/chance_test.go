@@ -64,6 +64,31 @@ func TestWinChanceModel(t *testing.T) {
 	}
 }
 
+func TestMisreadFormatIsBounded(t *testing.T) {
+	tr := NewTracker()
+	feed(tr, frame(501, 501, 0, 0, 0, 0))
+	for _, h := range []string{"First to 44", "Best of 99", "First to 0", "First to 99999999999999999999"} {
+		r := frame(501, 501, 0, 0, 0, 0)
+		r.Header = h
+		feed(tr, r)
+		if tr.S.FirstTo != 3 {
+			t.Fatalf("%q: first to %d, want 3 kept", h, tr.S.FirstTo)
+		}
+	}
+	tr.S.FirstTo = 1000 // e.g. from a damaged snapshot
+	if _, ok := tr.WinChance(); ok {
+		t.Error("chance for an impossible format")
+	}
+	// The longest accepted format in sets must finish quickly.
+	k := startKey()
+	k.firstTo = maxFirstTo
+	start := time.Now()
+	winChance(k)
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("first to %d sets took %v", maxFirstTo, d)
+	}
+}
+
 func TestWinChanceNeedsAMatch(t *testing.T) {
 	tr := NewTracker()
 	if _, ok := tr.WinChance(); ok {

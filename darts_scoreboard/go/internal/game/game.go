@@ -323,6 +323,18 @@ func (t *Tracker) stable(key, v string) bool {
 // maxCount bounds sets and legs; larger readings are OCR noise.
 const maxCount = 13
 
+// maxFirstTo bounds the match format; a larger number is a misread header.
+const maxFirstTo = 25
+
+// setFirstTo takes over a format number from the header if it is plausible.
+func (s *State) setFirstTo(digits string, firstTo func(int) int) {
+	n, err := strconv.Atoi(digits)
+	if err != nil || n < 1 || firstTo(n) > maxFirstTo {
+		return
+	}
+	s.FirstTo = firstTo(n)
+}
+
 // startScores are the values a leg starts from.
 var startScores = map[int]bool{301: true, 501: true, 701: true, 1001: true}
 
@@ -372,11 +384,10 @@ func (t *Tracker) update(r Reading) []Event {
 	t.Rejected = false
 
 	if m := firstToRe.FindStringSubmatch(r.Header); m != nil && t.stable("firstto", m[1]) {
-		s.FirstTo, _ = strconv.Atoi(m[1])
+		s.setFirstTo(m[1], func(n int) int { return n })
 	} else if m := bestOfRe.FindStringSubmatch(r.Header); m != nil && t.stable("firstto", "b"+m[1]) {
 		// "Best of 11" is first to 6.
-		n, _ := strconv.Atoi(m[1])
-		s.FirstTo = n/2 + 1
+		s.setFirstTo(m[1], func(n int) int { return n/2 + 1 })
 	}
 
 	for p := 0; p < 2; p++ {

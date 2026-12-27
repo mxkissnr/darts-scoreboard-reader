@@ -150,7 +150,7 @@ type chanceKey struct {
 // while the match or its format is not known.
 func (t *Tracker) WinChance() (chance float64, ok bool) {
 	s := &t.S
-	if s.FirstTo == 0 || s.Names[0] == "" || s.Names[1] == "" ||
+	if s.FirstTo < 1 || s.FirstTo > maxFirstTo || s.Names[0] == "" || s.Names[1] == "" ||
 		!t.known[key("score", 0)] || !t.known[key("score", 1)] {
 		return 0, false
 	}
@@ -217,6 +217,7 @@ func winChance(k chanceKey) float64 {
 	}
 	set := either(-1, func(st int) float64 { return newRace(k.legsPerSet, false).from(0, 0, st) })
 	last := either(-1, func(st int) float64 { return newRace(k.legsPerSet, true).from(0, 0, st) })
+	memo := map[[2]int]float64{}
 	var match func(a, b int) float64
 	match = func(a, b int) float64 {
 		switch {
@@ -227,7 +228,12 @@ func winChance(k chanceKey) float64 {
 		case a == k.firstTo-1 && b == k.firstTo-1:
 			return last
 		}
-		return set*match(a+1, b) + (1-set)*match(a, b+1)
+		v, ok := memo[[2]int{a, b}]
+		if !ok {
+			v = set*match(a+1, b) + (1-set)*match(a, b+1)
+			memo[[2]int{a, b}] = v
+		}
+		return v
 	}
 	a, b := k.sets[0], k.sets[1]
 	w := rest(newRace(k.legsPerSet, a == k.firstTo-1 && b == k.firstTo-1))
