@@ -11,9 +11,10 @@ import "math"
 
 const (
 	// priorAverage and priorVisits steady the average early in a match: it
-	// starts from a typical one, worth this many visits.
+	// starts from a typical one, worth this many visits. 36 visits stand
+	// for players whose form differs by about 5 points (visitSpread / 6).
 	priorAverage = 92.0
-	priorVisits  = 15.0
+	priorVisits  = 36.0
 	// maxLegVisits bounds a leg; the little left beyond it counts there.
 	maxLegVisits = 30
 	// visitSpread is the standard deviation of a scoring visit.
@@ -159,14 +160,32 @@ func (t *Tracker) WinChance() (chance float64, ok bool) {
 		next = 1 - t.legLast
 	}
 	k := chanceKey{s.Scores, s.Sets, s.Legs, s.Points, s.Visits, s.FirstTo, t.legsPerSet, next, t.starter,
-		s.Phase == PhaseFinished, t.known[key("sets", 0)] && t.known[key("sets", 1)]}
+		t.over, t.known[key("sets", 0)] && t.known[key("sets", 1)]}
 	if t.chanceFor != k {
 		t.chanceFor, t.chanceIs = k, winChance(k)
 	}
 	return t.chanceIs, true
 }
 
+// winChance weighs the chance over what the averages may really be: a few
+// visits say little about a player's form, and taking the average so far as
+// certain made two good visits look like a decided match.
 func winChance(k chanceKey) float64 {
+	var avg [2]float64
+	variance := 0.0
+	for p := range avg {
+		n := float64(k.visits[p]) + priorVisits
+		avg[p] = (float64(k.points[p]) + priorAverage*priorVisits) / n
+		variance += visitSpread * visitSpread / n
+	}
+	// Three points stand for the normal distribution of the difference.
+	d := math.Sqrt(3*variance) / 2
+	at := func(x float64) float64 { return winChanceAt(k, [2]float64{avg[0] + x, avg[1] - x}) }
+	return (at(-d) + 4*at(0) + at(d)) / 6
+}
+
+// winChanceAt is the win chance of players with the given averages.
+func winChanceAt(k chanceKey, avgs [2]float64) float64 {
 	if k.finished {
 		a, b := k.legs[0], k.legs[1]
 		if k.inSets {
@@ -179,7 +198,7 @@ func winChance(k chanceKey) float64 {
 	}
 	var fresh, now [2]legLength
 	for p := range fresh {
-		avg := (float64(k.points[p]) + priorAverage*priorVisits) / (float64(k.visits[p]) + priorVisits)
+		avg := avgs[p]
 		fresh[p] = newLegLength(501, avg)
 		now[p] = fresh[p]
 		if s := k.scores[p]; s >= 2 && s <= 501 {

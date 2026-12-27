@@ -160,3 +160,19 @@ func BenchmarkWinChance(b *testing.B) {
 		winChance(startKey())
 	}
 }
+
+// Two good visits must not look like a decided match (Greaves v Drayton,
+// 2026-12-27, showed 87 percent in the first leg).
+func TestWinChanceIsCautiousEarly(t *testing.T) {
+	k := startKey()
+	k.scores, k.next, k.starter = [2]int{201, 384}, 1, 0
+	k.points, k.visits = [2]int{300, 117}, [2]int{3, 2}
+	early := winChance(k)
+	// The same averages over a long match say much more.
+	k.points, k.visits = [2]int{100 * 60, 58 * 60}, [2]int{60, 60}
+	late := winChance(k)
+	t.Logf("early %.2f, late %.2f", early, late)
+	if early < 0.55 || early > 0.75 || late < 0.95 {
+		t.Errorf("early %.2f, late %.2f", early, late)
+	}
+}
