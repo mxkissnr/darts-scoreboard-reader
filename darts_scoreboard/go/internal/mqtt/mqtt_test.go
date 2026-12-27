@@ -19,6 +19,18 @@ func TestStatePayloadMatchesTemplates(t *testing.T) {
 		t.Fatalf("payload %v", got)
 	}
 	p1 := got["p1"].(map[string]any)
+	if p1["score"] != nil || p1["sets"] != 0.0 {
+		t.Errorf("names read, score not: score %v, sets %v", p1["score"], p1["sets"])
+	}
+	var empty map[string]any
+	if err := json.Unmarshal(StatePayload(game.State{LastThrower: -1}, false), &empty); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"score", "sets", "legs"} {
+		if v := empty["p1"].(map[string]any)[k]; v != nil {
+			t.Errorf("nothing read: %s = %v, want null", k, v)
+		}
+	}
 	for _, k := range []string{"name", "score", "sets", "legs", "finish", "count_180", "on_finish", "average", "high_checkout", "count_100", "count_140"} {
 		if _, ok := p1[k]; !ok {
 			t.Errorf("p1.%s missing", k)

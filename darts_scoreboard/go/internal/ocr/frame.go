@@ -60,25 +60,41 @@ func finishBox(img image.Image, r image.Rectangle) image.Rectangle {
 }
 
 // Overlay reports whether the scoreboard graphic is on screen: a light name
-// panel next to a dark number panel.
-func Overlay(img image.Image, w, h int) bool {
-	name := meanLuma(img, layout.Scale(layout.NamePanel, w, h))
-	num := meanLuma(img, layout.Scale(layout.NumberPanel, w, h))
-	return name > 150 && num < 110
+// panel next to a dark number panel. bright says that it shows only once the
+// picture's second encoding is undone (see darken); on a normal picture the
+// name panel is too dark for that.
+func Overlay(img image.Image, w, h int) (visible, bright bool) {
+	name, nameDark := meanLuma(img, layout.Scale(layout.NamePanel, w, h))
+	num, numDark := meanLuma(img, layout.Scale(layout.NumberPanel, w, h))
+	if nameDark > 150 && numDark < 110 {
+		return true, true
+	}
+	return name > 150 && num < 110, false
 }
 
-func meanLuma(img image.Image, r image.Rectangle) int {
+// Panels returns the brightness of the name and the number panel, for the
+// log when no scoreboard is found.
+func Panels(img image.Image, w, h int) (name, num int) {
+	name, _ = meanLuma(img, layout.Scale(layout.NamePanel, w, h))
+	num, _ = meanLuma(img, layout.Scale(layout.NumberPanel, w, h))
+	return name, num
+}
+
+// meanLuma returns the mean brightness of r, as captured and darkened.
+func meanLuma(img image.Image, r image.Rectangle) (mean, dark int) {
 	r = r.Intersect(img.Bounds())
 	if r.Empty() {
-		return 0
+		return 0, 0
 	}
-	sum := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
-			sum += int(Luma(img.At(x, y)))
+			l := Luma(img.At(x, y))
+			mean += int(l)
+			dark += int(darken[l])
 		}
 	}
-	return sum / (r.Dx() * r.Dy())
+	n := r.Dx() * r.Dy()
+	return mean / n, dark / n
 }
 
 // Frame reads every field of a frame into a game.Reading. The 180 tile is
@@ -102,6 +118,18 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		fields[f.Name] = f
 	}
 
+	visible, bright := Overlay(img, w, h)
+	if !visible {
+		// Nothing else tells whether the picture is too bright, so the tile
+		// and the banner go by the last scoreboard read.
+		rd.mu.Lock()
+		bright = rd.bright
+		rd.mu.Unlock()
+	}
+	if bright {
+		img = darkened(img)
+	}
+
 	// The tile sits on the moving picture, so its label would go to
 	// tesseract in every frame; its blue bar says first whether it is there.
 	if TileShown(img, w, h) {
@@ -120,7 +148,6 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		}
 	}
 
-	visible := Overlay(img, w, h)
 	if visible {
 		rd.mu.Lock()
 		rd.overlaySeen = time.Now()
@@ -250,6 +277,9 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		// Panels matched but no names: a transition or another graphic.
 		return game.Reading{TileCount: r.TileCount}, false, nil
 	}
+	rd.mu.Lock()
+	rd.bright = bright
+	rd.mu.Unlock()
 	return r, true, nil
 }
 
@@ -316,22 +346,26 @@ func caption(s string) string {
 
 // LogoShown reports whether the line of the broadcaster's logo is on
 // screen: at least a fifth of layout.LogoBar is cyan (about two fifths with
-// the logo, none without it).
+// the logo, none without it), as captured or with the second encoding of a
+// too bright picture undone.
 func LogoShown(img image.Image, w, h int) bool {
 	r := layout.Scale(layout.LogoBar, w, h).Intersect(img.Bounds())
 	if r.Empty() {
 		return false
 	}
-	n := 0
+	n, nDark := 0, 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
 			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
-			if c.B > 180 && c.G > 150 && c.R < 140 && int(c.B)-int(c.R) > 80 {
+			if isLogoCyan(c) {
 				n++
+			}
+			if isLogoCyan(color.RGBA{darken[c.R], darken[c.G], darken[c.B], c.A}) {
+				nDark++
 			}
 		}
 	}
-	return n*5 >= r.Dx()*r.Dy()
+	return max(n, nDark)*5 >= r.Dx()*r.Dy()
 }
 
 // TileShown reports whether the 180 tile is on screen: most of

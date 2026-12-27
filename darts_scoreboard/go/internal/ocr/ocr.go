@@ -56,6 +56,9 @@ type Reader struct {
 	// overlaySeen is when the scoreboard was last on screen. The winner
 	// banner only follows a match, so the banner field is not read long after.
 	overlaySeen time.Time
+	// bright is whether the last scoreboard came from a picture that was
+	// encoded twice (see darken).
+	bright bool
 }
 
 type finishMemo struct {

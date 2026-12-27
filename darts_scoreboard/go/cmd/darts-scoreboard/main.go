@@ -229,6 +229,10 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		}
 	}
 
+	// lastSeen is when the scoreboard was last on screen or the watched app
+	// came to the front; missing says its absence since then was reported.
+	var lastSeen time.Time
+	var missing bool
 	var lastCaption [2]string // for the debug log of captions
 	for {
 		select {
@@ -265,6 +269,7 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 			if now != active {
 				slog.Info("watching", "app", app, "active", now)
 				active = now
+				lastSeen, missing = time.Now(), false
 				if !active {
 					stopStream()
 					tracker.Off()
@@ -322,6 +327,16 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 					default: // an older result is still waiting
 					}
 				}(w, h)
+			}
+			if overlay {
+				lastSeen, missing = time.Now(), false
+			} else if !missing && time.Since(lastSeen) > missingAfter {
+				missing = true
+				name, num := ocr.Panels(img, fw, fh)
+				slog.Info("no scoreboard found", "for", missingAfter, "name_panel", name, "number_panel", num)
+				if debug != nil {
+					debug.save(img, "missing")
+				}
 			}
 			known := roster.Load()
 			if known != nil {
@@ -382,6 +397,11 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		}
 	}
 }
+
+// missingAfter is how long a watched app shows no scoreboard before one log
+// line and debug capture say so: a changed graphic or picture would
+// otherwise look like a long break.
+const missingAfter = 5 * time.Minute
 
 // diagEvery is how often the diagnostic entities are updated.
 const diagEvery = 30 * time.Second
@@ -455,32 +475,38 @@ func publishTournament(pub *mqtt.Publisher, t *game.Tournament) {
 const debugDir = "/config/debug"
 
 // debugCapture saves the captured band of frames whose reading was
-// rejected or that show a new caption, at most one every ten seconds and debugMax files in all.
+// rejected, that show a new caption or that miss the scoreboard for long, at
+// most one every ten seconds. It keeps the newest debugMax files.
 type debugCapture struct {
-	dir    string
-	n      int
-	last   time.Time
-	gaveUp bool
+	dir  string
+	last time.Time
 }
 
 const debugMax = 200
 
 func newDebugCapture(dir string) *debugCapture {
-	files, _ := filepath.Glob(filepath.Join(dir, "*.png"))
-	return &debugCapture{dir: dir, n: len(files)}
+	return &debugCapture{dir: dir}
+}
+
+// prune deletes the oldest captures until fewer than debugMax are left. The
+// names end in the time, after the kind.
+func (d *debugCapture) prune() {
+	files, _ := filepath.Glob(filepath.Join(d.dir, "*-????????-??????.png"))
+	stamp := func(f string) string { return f[len(f)-len("20060102-150405.png"):] }
+	slices.SortFunc(files, func(a, b string) int { return strings.Compare(stamp(a), stamp(b)) })
+	for len(files) >= debugMax {
+		if err := os.Remove(files[0]); err != nil {
+			slog.Warn("debug capture", "err", err)
+		}
+		files = files[1:]
+	}
 }
 
 func (d *debugCapture) save(img *image.RGBA, kind string) {
 	if img == nil || time.Since(d.last) < 10*time.Second {
 		return
 	}
-	if d.n >= debugMax {
-		if !d.gaveUp {
-			slog.Warn("debug capture full, delete files to continue", "dir", d.dir, "max", debugMax)
-			d.gaveUp = true
-		}
-		return
-	}
+	d.prune()
 	d.last = time.Now()
 	name := filepath.Join(d.dir, fmt.Sprintf("%s-%s.png", kind, d.last.Format("20060102-150405")))
 	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
@@ -493,6 +519,5 @@ func (d *debugCapture) save(img *image.RGBA, kind string) {
 		slog.Warn("debug capture", "err", err)
 		return
 	}
-	d.n++
 	slog.Info("debug capture saved", "file", name)
 }

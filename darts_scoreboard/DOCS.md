@@ -9,7 +9,7 @@ One device, **Darts Scoreboard**, with:
 | Entity | Content |
 |---|---|
 | `sensor.darts_scoreboard_p1_name` / `p2_name` | Player names |
-| `sensor.darts_scoreboard_p1_score` / `p2_score` | Points remaining |
+| `sensor.darts_scoreboard_p1_score` / `p2_score` | Points remaining; `unknown` until read, like sets and legs |
 | `sensor.darts_scoreboard_p1_sets`, `_legs` | Sets and legs |
 | `sensor.darts_scoreboard_p1_finish` | Checkout path shown on screen, e.g. `T20 D6` |
 | `sensor.darts_scoreboard_p1_180s` | 180s in this match |
@@ -91,7 +91,7 @@ conditions:
 ## Options
 
 - **Favourite players** (`favorites`): full names or surnames. Events of these players carry `favorite: true`, and `favorite_next_match` shows the start of their next world championship match.
-- **Debug capture** (`debug_capture`, off by default): when the darts rules reject a reading, the captured scoreboard area is saved as PNG to the app's config folder (`addon_configs/<app>/debug` on the host, reachable over Samba or the file editor), at most one every 10 seconds and 200 files in all; delete them to continue. The images help to add test cases for misreads. They come from TV broadcasts: keep them private and do not upload them.
+- **Debug capture** (`debug_capture`, off by default): when the darts rules reject a reading, the captured scoreboard area is saved as PNG to the app's config folder (`addon_configs/<app>/debug` on the host, reachable over Samba or the file editor), at most one every 10 seconds. The newest 200 files are kept. A picture is also saved when a watched app shows no scoreboard for five minutes. The images help to add test cases for misreads. They come from TV broadcasts: keep them private and do not upload them.
 
 The field positions fit the scoreboard graphic used at the 2027 world championship. Other tournaments may use a different graphic.
 
