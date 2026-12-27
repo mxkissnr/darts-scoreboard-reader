@@ -54,6 +54,9 @@ type State struct {
 	// the score unchanged (busts, no score) are inferred from the throwing
 	// order where it is known (see noScore).
 	Points, Visits, HighCheckout, Count100, Count140 [2]int
+	// First9Points and First9Visits cover the first three visits of the
+	// legs seen from their start.
+	First9Points, First9Visits [2]int
 	// LastVisit is the latest visit seen, by LastVisitBy.
 	LastVisit   int
 	LastVisitBy string
@@ -65,6 +68,14 @@ func (s State) Average(p int) float64 {
 		return 0
 	}
 	return float64(s.Points[p]) / float64(s.Visits[p])
+}
+
+// First9 is the average of player p over the first nine darts of the legs.
+func (s State) First9(p int) float64 {
+	if s.First9Visits[p] == 0 {
+		return 0
+	}
+	return float64(s.First9Points[p]) / float64(s.First9Visits[p])
 }
 
 // visit adds one visit of player p to the statistics.
@@ -129,6 +140,9 @@ const (
 	// EvBreakOfThrow: the scoreboard wrote BREAK OF THROW over the
 	// player's numbers.
 	EvBreakOfThrow = "break_of_throw"
+	// EvNineWatch: a player opened a leg with two 180s and can throw a
+	// nine-darter with the next visit.
+	EvNineWatch = "nine_darter_watch"
 )
 
 // BreakOfThrow is the caption the scoreboard shows over the numbers of a
@@ -139,7 +153,7 @@ const BreakOfThrow = "BREAK OF THROW"
 var EventTypes = []string{Ev180, EvCheckout, EvHighFinish, EvLegWon, EvSetWon, EvMatchWon,
 	EvVisit, EvSetDart, EvMatchDart, EvStarted, EvBreak, EvBreakEnd, EvNineDarter,
 	EvNoScore, EvSetDartMissed, EvMatchDartMissed, EvDecidingLeg, EvSuddenDeath, EvWhitewash, EvComeback,
-	EvAdvert, EvAdvertEnd, EvBreakOfThrow}
+	EvAdvert, EvAdvertEnd, EvBreakOfThrow, EvNineWatch}
 
 // Values of a leg_won event: whether the leg also decided the set or match,
 // so an automation can show only the biggest effect.
@@ -247,6 +261,11 @@ type Tracker struct {
 	legOpen [2]bool
 	// caption is each player's confirmed caption, "" while the numbers show.
 	caption [2]string
+	// starter threw first in the current leg, -1 when not known.
+	starter int
+	// chanceIs is the win chance worked out for chanceFor.
+	chanceFor chanceKey
+	chanceIs  float64
 }
 
 // savedMatch is the match that was on before another pair of players
@@ -290,7 +309,7 @@ var holdDrops = true
 
 // NewTracker returns an empty tracker.
 func NewTracker() *Tracker {
-	return &Tracker{S: State{LastThrower: -1, Phase: PhaseOff}, pending: map[string]string{}, known: map[string]bool{}, now: time.Now, legsPerSet: 3, legLast: -1}
+	return &Tracker{S: State{LastThrower: -1, Phase: PhaseOff}, pending: map[string]string{}, known: map[string]bool{}, now: time.Now, legsPerSet: 3, legLast: -1, starter: -1}
 }
 
 // stable records a raw value and reports whether it is now confirmed and
@@ -303,6 +322,23 @@ func (t *Tracker) stable(key, v string) bool {
 
 // maxCount bounds sets and legs; larger readings are OCR noise.
 const maxCount = 13
+
+// HasFormat says whether a header names a match format.
+func HasFormat(header string) bool {
+	return firstToRe.MatchString(header) || bestOfRe.MatchString(header)
+}
+
+// maxFirstTo bounds the match format; a larger number is a misread header.
+const maxFirstTo = 25
+
+// setFirstTo takes over a format number from the header if it is plausible.
+func (s *State) setFirstTo(digits string, firstTo func(int) int) {
+	n, err := strconv.Atoi(digits)
+	if err != nil || n < 1 || firstTo(n) > maxFirstTo {
+		return
+	}
+	s.FirstTo = firstTo(n)
+}
 
 // startScores are the values a leg starts from.
 var startScores = map[int]bool{301: true, 501: true, 701: true, 1001: true}
@@ -353,11 +389,10 @@ func (t *Tracker) update(r Reading) []Event {
 	t.Rejected = false
 
 	if m := firstToRe.FindStringSubmatch(r.Header); m != nil && t.stable("firstto", m[1]) {
-		s.FirstTo, _ = strconv.Atoi(m[1])
+		s.setFirstTo(m[1], func(n int) int { return n })
 	} else if m := bestOfRe.FindStringSubmatch(r.Header); m != nil && t.stable("firstto", "b"+m[1]) {
 		// "Best of 11" is first to 6.
-		n, _ := strconv.Atoi(m[1])
-		s.FirstTo = n/2 + 1
+		s.setFirstTo(m[1], func(n int) int { return n/2 + 1 })
 	}
 
 	for p := 0; p < 2; p++ {
@@ -394,6 +429,7 @@ func (t *Tracker) update(r Reading) []Event {
 				t.lastLow = [2]int{}
 				t.legsPerSet = 3
 				t.legLast, t.chance, t.behind, t.rewound = -1, [2]string{}, [2]int{}, [2]int{}
+				t.starter = -1
 				t.blockedCount, t.legsReset, t.legOpen = nil, [2]bool{}, [2]bool{}
 			}
 			t.pair = s.Names
@@ -509,8 +545,7 @@ func (t *Tracker) update(r Reading) []Event {
 				// between left the score unchanged.
 				ev = append(ev, t.noScore(1-p)...)
 			}
-			s.visit(p, co)
-			t.legVisits[p]++
+			t.countVisit(p, co)
 			if t.fromStart[p] && t.legVisits[p] == 3 && t.legPoints[p]+co == 501 {
 				ev = append(ev, Event{Type: EvNineDarter, Player: s.Names[p], Value: co})
 			}
@@ -528,6 +563,13 @@ func (t *Tracker) update(r Reading) []Event {
 		t.fromStart = [2]bool{}
 		t.legPoints = [2]int{}
 		t.legLast, t.chance, t.rewound = -1, [2]string{}, [2]int{}
+		// Legs start in turns; so do sets, whatever their number of legs.
+		if t.starter >= 0 {
+			t.starter = 1 - t.starter
+		}
+		if setWon[0] || setWon[1] {
+			t.starter = -1
+		}
 		t.legOpen = [2]bool{true, true}
 		if s.Phase != PhaseFinished {
 			ev = append(ev, t.nextLeg()...)
@@ -616,8 +658,7 @@ func (t *Tracker) update(r Reading) []Event {
 			if t.chance[p] != "" {
 				ev = append(ev, Event{Type: t.chance[p] + "_missed", Player: s.Names[p], Value: s.Scores[p]})
 			}
-			s.visit(p, visit)
-			t.legVisits[p]++
+			t.countVisit(p, visit)
 			t.legPoints[p] += visit
 			visited[p] = true
 			ev = append(ev, Event{Type: EvVisit, Player: s.Names[p], Value: visit})
@@ -630,7 +671,8 @@ func (t *Tracker) update(r Reading) []Event {
 		if t.known[k] && score < s.Scores[p] {
 			s.LastThrower = p
 		}
-		if score == 501 {
+		// Not after a rewind: the replayed visits are already counted.
+		if score == 501 && t.rewound[p] == 0 {
 			t.legVisits[p], t.fromStart[p], t.legPoints[p] = 0, true, 0
 		}
 		s.Scores[p] = score
@@ -641,6 +683,12 @@ func (t *Tracker) update(r Reading) []Event {
 	}
 
 	ev = append(ev, t.order(visited)...)
+	// Last, after the 180 and any bust the throwing order showed.
+	for p := range visited {
+		if visited[p] && t.fromStart[p] && t.legVisits[p] == 2 && t.legPoints[p] == 360 {
+			ev = append(ev, Event{Type: EvNineWatch, Player: s.Names[p], Value: s.Scores[p]})
+		}
+	}
 
 	// A caption over a player's numbers left them unread (nil), so the
 	// values above stayed. BREAK OF THROW is sent once per appearance;
@@ -691,9 +739,9 @@ func (t *Tracker) update(r Reading) []Event {
 func (t *Tracker) firstVisit(p, score int) []Event {
 	s := &t.S
 	v := 501 - score
-	s.visit(p, v)
 	t.blocked[p] = blockedScore{}
-	t.legVisits[p], t.fromStart[p], t.legPoints[p] = 1, true, v
+	t.legVisits[p], t.fromStart[p], t.legPoints[p] = 0, true, v
+	t.countVisit(p, v)
 	s.Scores[p], s.LastThrower = score, p
 	t.known[key("score", p)] = true
 	if score >= 2 && score <= 170 {
@@ -706,6 +754,16 @@ func (t *Tracker) firstVisit(p, score int) []Event {
 		ev = append(ev, Event{Type: Ev180, Player: s.Names[p], Value: s.Count180[p]})
 	}
 	return ev
+}
+
+// countVisit adds a visit of player p to the match and to the leg.
+func (t *Tracker) countVisit(p, v int) {
+	t.S.visit(p, v)
+	t.legVisits[p]++
+	if t.fromStart[p] && t.legVisits[p] <= 3 {
+		t.S.First9Points[p] += v
+		t.S.First9Visits[p]++
+	}
 }
 
 // resyncCount reports whether a rejected count v has been read for

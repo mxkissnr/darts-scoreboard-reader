@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/game"
 	"github.com/mxkissnr/darts-scoreboard-reader/go/internal/layout"
 )
 
@@ -116,5 +117,49 @@ func TestDumpFull(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Logf("%s %s bright=%v logo=%v %v", filepath.Base(f), summary(r, overlay, true), rd.bright, LogoShown(img, w, h), time.Since(start).Round(time.Millisecond))
+	}
+}
+
+func TestIsScoreboard(t *testing.T) {
+	for _, c := range []struct {
+		p1, p2, header string
+		want           bool
+	}{
+		{"Schindler", "Ratajski", "Round 3 - First to 4", true},
+		{"Schindler", "Ratajski", "", true},
+		{"Schindler", "", "Round 3 - First to 4", true},
+		{"", "Ratajski", "Final - Best of 13", true},
+		{"D e i", "", "", false}, // an advert
+		{"", "AA s", "ae Wo", false},
+		{"", "", "First to 4", false},
+	} {
+		r := game.Reading{Names: [2]string{c.p1, c.p2}, Header: c.header}
+		if got := isScoreboard(r); got != c.want {
+			t.Errorf("%q %q %q: %v, want %v", c.p1, c.p2, c.header, got, c.want)
+		}
+	}
+}
+
+// Panels without readable text are no scoreboard and must not start the
+// search for the winner banner.
+func TestEmptyPanelsAreNoScoreboard(t *testing.T) {
+	needTesseract(t)
+	img := fillImage(3840, 2160, color.RGBA{190, 190, 190, 255})
+	r := layout.NumberPanel
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			img.SetRGBA(x, y, color.RGBA{60, 60, 60, 255})
+		}
+	}
+	if visible, _ := Overlay(img, 3840, 2160); !visible {
+		t.Fatal("the panels must match for this test")
+	}
+	rd := NewReader()
+	got, overlay, err := rd.Frame(context.Background(), img, 3840, 2160)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if overlay || got.Overlay || !rd.overlaySeen.IsZero() {
+		t.Errorf("overlay %v, reading %v, seen %v", overlay, got.Overlay, rd.overlaySeen)
 	}
 }

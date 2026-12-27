@@ -14,6 +14,8 @@ One device, **Darts Scoreboard**, with:
 | `sensor.darts_scoreboard_p1_finish` | Checkout path shown on screen, e.g. `T20 D6` |
 | `sensor.darts_scoreboard_p1_180s` | 180s in this match |
 | `sensor.darts_scoreboard_p1_average` | Three-dart average in this match, from the visits seen on screen. Busts and visits of 0 do not change the score; they are counted when the throwing order shows them (see `no_score`), otherwise missed, so it can read slightly high |
+| `sensor.darts_scoreboard_p1_first9` | Average over the first nine darts of the legs seen from their start |
+| `sensor.darts_scoreboard_p1_win_chance` | Chance to win the match in percent; `unknown` until names, scores and the match format are read. See *Win chance* below |
 | `sensor.darts_scoreboard_p1_high_checkout` | Highest checkout in this match |
 | `sensor.darts_scoreboard_p1_100s` / `_140s` | Visits of 100-139 / 140-179 in this match |
 | `sensor.darts_scoreboard_match_180s` | 180s of both players in this match |
@@ -23,6 +25,7 @@ One device, **Darts Scoreboard**, with:
 | `sensor.darts_scoreboard_wm_schedule` | Start of the next world championship session; attribute `sessions` holds the last session that started and the next ones (up to eight), each with its matches: players, score in sets, winner, legs of each set |
 | `sensor.darts_scoreboard_favorite_next_match` | Start of the next world championship session with an open match of a favourite (option `favorites`); attributes `round`, `p1`, `p2` |
 | `sensor.darts_scoreboard_tournament_180s`, `_nine_darters`, `_matches`, `_high_checkout` | Totals of the matches the app saw during this world championship (outside it: since 11 January); `high_checkout` has attributes `player` and `edition`. Kept across restarts |
+| `sensor.darts_scoreboard_last_match` | Latest match seen to its end, e.g. `Littler 4:1 Price`; attribute `matches` holds the last ten, newest first, each with `ended`, `winner` and per player score, averages, 180s, 140s, 100s and highest checkout. Kept across restarts |
 | `binary_sensor.darts_scoreboard_connected` | Diagnostic: adb connection to the TV device, updated every 30 s |
 | `sensor.darts_scoreboard_frame_time` | Diagnostic: mean time per frame over the last 30 s (unknown while no watched app is open) |
 | `sensor.darts_scoreboard_rejected_readings` | Diagnostic: share of frames in the last 30 s with a reading the darts rules rejected; a high value means the field positions do not fit |
@@ -44,6 +47,7 @@ Events:
 | `high_finish` | Checkout of 100 or more; sent instead of the `checkout` and `leg_won` of that leg | checkout |
 | `leg_won`, `set_won`, `match_won` | Counters moved; the match format comes from the scoreboard header ("First to 3", or "Best of 5" read as first to 3); in the deciding set a player needs two clear legs, with a sudden-death leg at two legs past the usual count (world championship rule) | `leg_won`: 0, or 1 / 2 when the same leg also won the set / match; sets for `set_won` |
 | `nine_darter` | A leg seen from 501 won in three visits | checkout |
+| `nine_darter_watch` | A leg seen from 501 opened with two 180s: the next visit can finish a nine-darter | score left (141) |
 | `no_score` | A visit that left the score unchanged (bust or no score). Visits alternate, so it is inferred when the same player scores twice in a row, or wins the leg right after their own visit; it can come one visit late. Not inferred when both scores changed while the scoreboard was hidden | |
 | `set_dart_missed` / `match_dart_missed` | A player who was on a set / match finish ended the next visit without winning the leg. The picture does not show which darts were aimed at a double: it means the player had the chance in that visit | score that was left |
 | `deciding_leg` | The next leg decides the match for either player | |
@@ -84,6 +88,8 @@ conditions:
 - A 180 is a score drop of exactly 180, or the 180 graphic appearing when the drop itself was missed.
 - A checkout is a leg won; its value is the score the winner had left.
 - **Captions**: when words run across a player's sets, legs and score ("BREAK OF THROW"), the app reads the words instead of the numbers, keeps the numbers it had and counts no rejected reading. Other words than BREAK OF THROW give no event.
+- **Win chance**: from the remaining scores and each player's match average the app works out how many visits each needs, and from that the chance to win the leg, the set and the match. Early in a match the average is pulled towards 92. The checkout chances are rough figures for professionals and were not fitted to results, so take it as an estimate.
+- **Restart**: the running match is saved every ten seconds at most. When the same players are on screen within 30 minutes, its statistics go on; visits thrown in between are missing.
 - **Adverts**: every two seconds the app also captures a few rows at the top left and looks for the cyan line under "LIVE" in the Sport1 logo. The logo is on screen throughout the broadcast and gone during adverts (an advert may show its own logo there, but not that line). The scoreboard must be gone for 20 seconds too, so a programme trailer over the logo during a replay is no advert. A broadcaster whose logo is never seen keeps the plain `break` phase. Sponsor clips between the adverts count as advert.
 
 - **World Championship schedule** (option `world_championship`, on by default): from December to 10 January the app reads the order of play and the results from the English Wikipedia page of the PDC World Darts Championship every five minutes (via Wikipedia's API, nothing else is contacted). Volunteers update that page, usually a few minutes after a match ends, so it has results but no live scores; the match on TV is live through the scoreboard sensors. Turn the option off to make no requests outside your network.
