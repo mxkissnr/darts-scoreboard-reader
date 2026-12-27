@@ -2,6 +2,13 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.9.12
+
+- **The scoreboard is found again when the TV device delivers the picture too bright. After a restart an NVIDIA Shield can brighten the video twice in screenshots and recordings; the app then saw no scoreboard and reported adverts during the match.**
+- **Score, sets and legs are `unknown` instead of 0 as long as nothing has been read.**
+- **When a watched app shows no scoreboard for five minutes, the log says so once with the measured brightness, and with debug capture on the picture is saved (`missing-<time>.png`).**
+- **Debug capture keeps the newest 200 pictures instead of stopping at 200.**
+
 ## 0.9.11
 
 - **Highlights of the same match no longer set off the effects again: when the sets on the scoreboard go back, the break is showing an earlier set, and no game events are sent for 30 seconds.**

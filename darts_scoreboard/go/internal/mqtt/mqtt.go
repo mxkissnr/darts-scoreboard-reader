@@ -89,15 +89,20 @@ type entity struct {
 	extra                           map[string]any
 }
 
+// orUnknown is a template that gives the state "unknown" for a null value.
+func orUnknown(v string) string {
+	return "{{ " + v + " if " + v + " is not none else 'None' }}"
+}
+
 func entities() []entity {
 	var e []entity
 	for i, pl := range []string{"p1", "p2"} {
 		n := fmt.Sprintf("Player %d", i+1)
 		e = append(e,
 			entity{"sensor", pl + "_name", n, "{{ value_json." + pl + ".name }}", "mdi:account", nil},
-			entity{"sensor", pl + "_score", n + " score", "{{ value_json." + pl + ".score }}", "mdi:bullseye-arrow", nil},
-			entity{"sensor", pl + "_sets", n + " sets", "{{ value_json." + pl + ".sets }}", "mdi:numeric", nil},
-			entity{"sensor", pl + "_legs", n + " legs", "{{ value_json." + pl + ".legs }}", "mdi:numeric", nil},
+			entity{"sensor", pl + "_score", n + " score", orUnknown("value_json." + pl + ".score"), "mdi:bullseye-arrow", nil},
+			entity{"sensor", pl + "_sets", n + " sets", orUnknown("value_json." + pl + ".sets"), "mdi:numeric", nil},
+			entity{"sensor", pl + "_legs", n + " legs", orUnknown("value_json." + pl + ".legs"), "mdi:numeric", nil},
 			entity{"sensor", pl + "_finish", n + " checkout path", "{{ value_json." + pl + ".finish }}", "mdi:target", nil},
 			entity{"sensor", pl + "_180s", n + " 180s", "{{ value_json." + pl + ".count_180 }}", "mdi:numeric-1-circle", nil},
 			entity{"binary_sensor", pl + "_on_finish", n + " on a finish", "{{ 'ON' if value_json." + pl + ".on_finish else 'OFF' }}", "mdi:target-variant", nil},
@@ -195,9 +200,9 @@ func (p *Publisher) announce(c paho.Client) {
 
 type playerJSON struct {
 	Name         string  `json:"name"`
-	Score        int     `json:"score"`
-	Sets         int     `json:"sets"`
-	Legs         int     `json:"legs"`
+	Score        *int    `json:"score"` // null until read, like sets and legs
+	Sets         *int    `json:"sets"`
+	Legs         *int    `json:"legs"`
 	Finish       string  `json:"finish"`
 	Count180     int     `json:"count_180"`
 	OnFinish     bool    `json:"on_finish"`
@@ -223,7 +228,16 @@ type stateJSON struct {
 // restart sees the last values.
 func StatePayload(s game.State, overlay bool) []byte {
 	pl := func(i int) playerJSON {
-		return playerJSON{s.Names[i], s.Scores[i], s.Sets[i], s.Legs[i], s.Finish[i], s.Count180[i], s.OnFinish[i],
+		// Before the scoreboard was read the counts are not 0 but unknown.
+		// A score of 0 is no reading either: a leg ends with it.
+		var score, sets, legs *int
+		if s.Scores[i] > 0 {
+			score = &s.Scores[i]
+		}
+		if s.Names[i] != "" {
+			sets, legs = &s.Sets[i], &s.Legs[i]
+		}
+		return playerJSON{s.Names[i], score, sets, legs, s.Finish[i], s.Count180[i], s.OnFinish[i],
 			math.Round(s.Average(i)*10) / 10, s.HighCheckout[i], s.Count100[i], s.Count140[i]}
 	}
 	thrower := ""

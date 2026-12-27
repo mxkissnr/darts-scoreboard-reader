@@ -209,7 +209,7 @@ func TestGoldenLearnedDigits(t *testing.T) {
 	hits, total := 0, 0
 	for _, id := range ids {
 		img := band(t, "testdata/sb_"+id+".png", "testdata/t180_"+id+".png")
-		if !Overlay(img, 3840, 2160) {
+		if visible, _ := Overlay(img, 3840, 2160); !visible {
 			continue
 		}
 		for _, f := range layout.Fields() {

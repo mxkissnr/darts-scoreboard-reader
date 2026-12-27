@@ -19,7 +19,7 @@ configuration:
     description: Vollständige Namen oder Nachnamen. Events dieser Spieler tragen favorite true, und der Sensor "Next match of a favourite" zeigt ihr nächstes WM-Spiel.
   debug_capture:
     name: Debug-Aufnahmen
-    description: Speichert den Scoreboard-Ausschnitt von Lesungen, die die Darts-Regeln verworfen haben, als PNG im Konfigurationsordner der App (addon_configs, Ordner debug), höchstens eins alle 10 Sekunden und 200 insgesamt. Die Bilder stammen aus TV-Übertragungen; behalte sie für dich.
+    description: Speichert den Scoreboard-Ausschnitt von Lesungen, die die Darts-Regeln verworfen haben, als PNG im Konfigurationsordner der App (addon_configs, Ordner debug), höchstens eins alle 10 Sekunden; die neuesten 200 bleiben erhalten. Die Bilder stammen aus TV-Übertragungen; behalte sie für dich.
   debug_logging:
     name: Debug-Protokoll
     description: Jede Bildauswertung protokollieren.
