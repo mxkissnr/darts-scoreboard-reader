@@ -30,7 +30,9 @@ const (
 	TopicDiagnostics = Base + "/diagnostics"
 	// TopicTournament carries the tournament statistics.
 	TopicTournament = Base + "/tournament"
-	discoveryPfx    = "homeassistant"
+	// TopicMatches carries the matches seen to the end.
+	TopicMatches = Base + "/matches"
+	discoveryPfx = "homeassistant"
 )
 
 // Publisher holds the broker connection.
@@ -107,6 +109,10 @@ func entities() []entity {
 			entity{"sensor", pl + "_180s", n + " 180s", "{{ value_json." + pl + ".count_180 }}", "mdi:numeric-1-circle", nil},
 			entity{"binary_sensor", pl + "_on_finish", n + " on a finish", "{{ 'ON' if value_json." + pl + ".on_finish else 'OFF' }}", "mdi:target-variant", nil},
 			entity{"sensor", pl + "_average", n + " average", "{{ value_json." + pl + ".average }}", "mdi:chart-line", map[string]any{"state_class": "measurement"}},
+			entity{"sensor", pl + "_first9", n + " first nine average", "{{ value_json." + pl + ".first9 }}", "mdi:chart-line-variant", map[string]any{"state_class": "measurement"}},
+			entity{"sensor", pl + "_win_chance", n + " win chance", orUnknown("value_json." + pl + ".win_chance"), "mdi:percent", map[string]any{
+				"unit_of_measurement": "%", "state_class": "measurement",
+			}},
 			entity{"sensor", pl + "_high_checkout", n + " highest checkout", "{{ value_json." + pl + ".high_checkout }}", "mdi:trophy-variant", nil},
 			entity{"sensor", pl + "_100s", n + " 100+ visits", "{{ value_json." + pl + ".count_100 }}", "mdi:numeric", nil},
 			entity{"sensor", pl + "_140s", n + " 140+ visits", "{{ value_json." + pl + ".count_140 }}", "mdi:numeric", nil},
@@ -152,6 +158,11 @@ func entities() []entity {
 			"state_topic":              TopicTournament,
 			"json_attributes_topic":    TopicTournament,
 			"json_attributes_template": "{{ {'player': value_json.high_checkout_by, 'edition': value_json.edition} | tojson }}",
+		}},
+		entity{"sensor", "last_match", "Last match", "{{ value_json.matches[0].title if value_json.matches else 'None' }}", "mdi:history", map[string]any{
+			"state_topic":              TopicMatches,
+			"json_attributes_topic":    TopicMatches,
+			"json_attributes_template": "{{ {'matches': value_json.matches} | tojson }}",
 		}},
 		entity{"binary_sensor", "connected", "TV connected", "{{ 'ON' if value_json.connected else 'OFF' }}", "mdi:television", map[string]any{
 			"state_topic": TopicDiagnostics, "device_class": "connectivity", "entity_category": "diagnostic",
@@ -210,6 +221,8 @@ type playerJSON struct {
 	HighCheckout int     `json:"high_checkout"`
 	Count100     int     `json:"count_100"`
 	Count140     int     `json:"count_140"`
+	First9       float64 `json:"first9"`
+	WinChance    *int    `json:"win_chance"` // percent
 }
 
 type stateJSON struct {
@@ -225,8 +238,9 @@ type stateJSON struct {
 }
 
 // StatePayload renders the state topic. It is retained so a Home Assistant
-// restart sees the last values.
-func StatePayload(s game.State, overlay bool) []byte {
+// restart sees the last values. chance is player 1's win chance in percent,
+// nil when unknown.
+func StatePayload(s game.State, overlay bool, chance *int) []byte {
 	pl := func(i int) playerJSON {
 		// Before the scoreboard was read the counts are not 0 but unknown.
 		// A score of 0 is no reading either: a leg ends with it.
@@ -237,8 +251,14 @@ func StatePayload(s game.State, overlay bool) []byte {
 		if s.Names[i] != "" {
 			sets, legs = &s.Sets[i], &s.Legs[i]
 		}
+		win := chance
+		if chance != nil && i == 1 {
+			c := 100 - *chance
+			win = &c
+		}
 		return playerJSON{s.Names[i], score, sets, legs, s.Finish[i], s.Count180[i], s.OnFinish[i],
-			math.Round(s.Average(i)*10) / 10, s.HighCheckout[i], s.Count100[i], s.Count140[i]}
+			math.Round(s.Average(i)*10) / 10, s.HighCheckout[i], s.Count100[i], s.Count140[i],
+			math.Round(s.First9(i)*10) / 10, win}
 	}
 	thrower := ""
 	if s.LastThrower >= 0 {
@@ -277,6 +297,11 @@ func (p *Publisher) Diagnostics(payload []byte) {
 // Tournament publishes the tournament statistics (retained).
 func (p *Publisher) Tournament(payload []byte) {
 	p.c.Publish(TopicTournament, 0, true, payload)
+}
+
+// Matches publishes the matches seen to the end (retained).
+func (p *Publisher) Matches(payload []byte) {
+	p.c.Publish(TopicMatches, 0, true, payload)
 }
 
 // Event publishes one event (not retained: an event happens once).

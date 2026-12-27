@@ -2,6 +2,15 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.10.0
+
+- **Live win chance: two new sensors show how likely each player is to win the match, worked out after every visit from the score, sets, legs, throwing order and both averages. It is an estimate from a simple model.**
+- **Nine-darter alarm: the new event `nine_darter_watch` fires when a player opens a leg with two 180s, before the third visit.**
+- **First nine average per player: the scoring power in the first three visits of a leg.**
+- **Match archive: the new sensor Last match shows the latest result; its attribute `matches` holds the last ten matches with averages, 180s and highest checkouts. Kept across restarts.**
+- **A restart no longer loses the running match: averages, 180s and checkouts go on when the same players are back on screen within 30 minutes.**
+- **A nine-darter is also recognised when the recording was rewound to the start of the leg.**
+
 ## 0.9.12
 
 - **The scoreboard is found again when the TV device delivers the picture too bright. After a restart an NVIDIA Shield can brighten the video twice in screenshots and recordings; the app then saw no scoreboard and reported adverts during the match.**

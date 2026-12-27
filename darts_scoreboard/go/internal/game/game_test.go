@@ -541,7 +541,7 @@ func TestOwnBustIsNoNineDarter(t *testing.T) {
 	// four visits for Anderson, no nine-darter.
 	ev := feed(tr, frame(501, 501, 0, 0, 0, 0), frame(321, 501, 0, 0, 0, 0), frame(321, 401, 0, 0, 0, 0),
 		frame(141, 401, 0, 0, 0, 0), frame(141, 301, 0, 0, 0, 0), frame(141, 201, 0, 0, 0, 0), frame(501, 501, 1, 0, 0, 0))
-	want := []string{Ev180, Ev180, EvCheckout, EvHighFinish, EvLegWon}
+	want := []string{Ev180, Ev180, EvNineWatch, EvCheckout, EvHighFinish, EvLegWon}
 	if !reflect.DeepEqual(types(ev), want) {
 		t.Fatalf("got %v", types(ev))
 	}
@@ -789,7 +789,7 @@ func TestRewoundRecordingCountsNoVisitTwice(t *testing.T) {
 		}
 		// The game goes on as normal.
 		clock = clock.Add(2 * time.Minute)
-		if ev := feed(tr, frame(141, 501, 1, 0, 0, 0)); len(ev) != 1 || ev[0].Type != Ev180 {
+		if ev := feed(tr, frame(141, 501, 1, 0, 0, 0)); !reflect.DeepEqual(types(ev), []string{Ev180, EvNineWatch}) {
 			t.Fatalf("wait %v: next 180: %v", wait, ev)
 		}
 	}

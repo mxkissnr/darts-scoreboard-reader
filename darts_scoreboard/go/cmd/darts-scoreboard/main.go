@@ -181,8 +181,24 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 	interval := time.Duration(opts.IntervalSeconds * float64(time.Second))
 	reader := ocr.NewReader()
 	tracker := game.NewTracker()
-	tour := loadTournament()
+	tour := &game.Tournament{}
+	loadJSON(tournamentFile, tour)
 	publishTournament(pub, tour)
+	arch := &archive{Matches: []matchReport{}}
+	loadJSON(matchesFile, arch)
+	arch.publish(pub)
+	var snap game.Snapshot
+	if loadJSON(snapshotFile, &snap) {
+		tracker.Resume(snap)
+	}
+	var snapAt time.Time
+	saveSnapshot := func() {
+		if s, ok := tracker.Snapshot(); ok {
+			saveJSON(snapshotFile, s)
+		}
+		snapAt = time.Now()
+	}
+	defer saveSnapshot()
 	diag := diagnostics{since: time.Now()}
 	var debug *debugCapture
 	if opts.DebugCapture {
@@ -222,10 +238,18 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 		}
 	}
 	publish := func(overlay bool) {
-		p := mqtt.StatePayload(tracker.S, overlay)
+		var chance *int
+		if c, ok := tracker.WinChance(); ok {
+			pct := percent(c)
+			chance = &pct
+		}
+		p := mqtt.StatePayload(tracker.S, overlay, chance)
 		if !bytes.Equal(p, lastPayload) {
 			pub.State(p)
 			lastPayload = p
+			if time.Since(snapAt) > snapshotEvery {
+				saveSnapshot()
+			}
 		}
 	}
 
@@ -366,8 +390,13 @@ func run(ctx context.Context, dev *capture.ADB, pub *mqtt.Publisher, opts superv
 				if !superseded[i] {
 					pub.Event(e)
 				}
+				if e.Type == game.EvMatchWon {
+					arch.add(newMatchReport(tracker, e.Player, time.Now()))
+					saveJSON(matchesFile, arch)
+					arch.publish(pub)
+				}
 				if tour.Add(schedule.Title(time.Now()), e) {
-					saveTournament(tour)
+					saveJSON(tournamentFile, tour)
 					publishTournament(pub, tour)
 				}
 			}
@@ -436,32 +465,6 @@ func (d *diagnostics) publish(pub *mqtt.Publisher, connected bool) {
 		pub.Diagnostics(b)
 	}
 	*d = diagnostics{since: time.Now()}
-}
-
-const tournamentFile = "/data/tournament.json"
-
-func loadTournament() *game.Tournament {
-	t := &game.Tournament{}
-	if b, err := os.ReadFile(tournamentFile); err == nil {
-		if err := json.Unmarshal(b, t); err != nil {
-			slog.Warn("tournament statistics", "err", err)
-			t = &game.Tournament{}
-		}
-	}
-	return t
-}
-
-func saveTournament(t *game.Tournament) {
-	b, _ := json.Marshal(t)
-	tmp := tournamentFile + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err == nil {
-		err = os.Rename(tmp, tournamentFile)
-		if err != nil {
-			slog.Warn("tournament statistics", "err", err)
-		}
-	} else {
-		slog.Warn("tournament statistics", "err", err)
-	}
 }
 
 func publishTournament(pub *mqtt.Publisher, t *game.Tournament) {

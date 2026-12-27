@@ -172,6 +172,9 @@ func (t *Tracker) order(visited [2]bool) []Event {
 		if t.legLast == p {
 			ev = t.noScore(1 - p)
 		}
+		if t.legLast < 0 && t.fromStart == [2]bool{true, true} && t.legVisits[p] == 1 && t.legVisits[1-p] == 0 {
+			t.starter = p
+		}
 		t.legLast = p
 		return ev
 	}
@@ -185,8 +188,7 @@ func (t *Tracker) noScore(p int) []Event {
 	if t.chance[p] != "" {
 		ev = append(ev, Event{Type: t.chance[p] + "_missed", Player: s.Names[p], Value: s.Scores[p]})
 	}
-	s.visit(p, 0)
-	t.legVisits[p]++
+	t.countVisit(p, 0)
 	return append(ev, Event{Type: EvNoScore, Player: s.Names[p]})
 }
 
@@ -221,8 +223,6 @@ func (t *Tracker) trackDeficit() {
 	}
 }
 
-// matchEnd reports a whitewash or a comeback of winner p. It runs before
-// the winning count is stored, so the loser's score is final.
 // winnerShown handles the "WINNER" banner: the broadcast shows it in place
 // of the scoreboard after the match-winning dart, so the board never shows
 // the last leg. Once the banner is read twice, the final score is fed as if
@@ -263,6 +263,8 @@ func (t *Tracker) winnerShown(r Reading) []Event {
 	return ev
 }
 
+// matchEnd reports a whitewash or a comeback of winner p. It runs before
+// the winning count is stored, so the loser's score is final.
 func (t *Tracker) matchEnd(p int) []Event {
 	var ev []Event
 	if t.score(1-p) == 0 {
