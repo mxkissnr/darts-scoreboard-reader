@@ -323,6 +323,11 @@ func (t *Tracker) stable(key, v string) bool {
 // maxCount bounds sets and legs; larger readings are OCR noise.
 const maxCount = 13
 
+// HasFormat says whether a header names a match format.
+func HasFormat(header string) bool {
+	return firstToRe.MatchString(header) || bestOfRe.MatchString(header)
+}
+
 // maxFirstTo bounds the match format; a larger number is a misread header.
 const maxFirstTo = 25
 

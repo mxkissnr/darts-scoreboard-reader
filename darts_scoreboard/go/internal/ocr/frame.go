@@ -148,11 +148,6 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 		}
 	}
 
-	if visible {
-		rd.mu.Lock()
-		rd.overlaySeen = time.Now()
-		rd.mu.Unlock()
-	}
 	if !visible {
 		// The banner comes right after a match; in adverts and long after the
 		// scoreboard left, the field cost about 190 ms once a second for nothing.
@@ -272,15 +267,24 @@ func (rd *Reader) Frame(ctx context.Context, img image.Image, w, h int) (game.Re
 			r.Caption[p] = caption(vals["caption"])
 		}
 	}
-	r.Overlay = true
-	if r.Names[0] == "" && r.Names[1] == "" {
-		// Panels matched but no names: a transition or another graphic.
+	if !isScoreboard(r) {
 		return game.Reading{TileCount: r.TileCount}, false, nil
 	}
 	rd.mu.Lock()
 	rd.bright = bright
+	rd.overlaySeen = time.Now()
 	rd.mu.Unlock()
+	r.Overlay = true
 	return r, true, nil
+}
+
+// isScoreboard says whether the texts read between matching panels are a
+// scoreboard's: both names, or one with the match format above. Adverts
+// also show a light area beside a dark one, and tesseract reads a "name"
+// into almost any picture ("D e i" in an advert on 2026-12-27).
+func isScoreboard(r game.Reading) bool {
+	a, b := r.Names[0] != "", r.Names[1] != ""
+	return a && b || (a || b) && game.HasFormat(r.Header)
 }
 
 func num(s string) *int {
