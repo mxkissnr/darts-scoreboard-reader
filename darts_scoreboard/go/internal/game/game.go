@@ -253,6 +253,9 @@ type Tracker struct {
 	// shows a fresh start or recapWindow has passed, its game events are
 	// muted (see muteRecap).
 	recapSince time.Time
+	// over says the match of pair is won. Until another pair shows up its
+	// scoreboard can only be a highlight, see afterMatch.
+	over bool
 	// saved is the match before the current pair of players.
 	saved savedMatch
 	// legOpen says a leg ended and the player's score has not yet shown the
@@ -276,10 +279,35 @@ type savedMatch struct {
 	legsPerSet int
 	behind     [2]int
 	at         time.Time
+	over       bool
+	inSets     bool
 }
 
-// resumeWithin is how long a match left for another one is kept.
-const resumeWithin = 30 * time.Minute
+// resumeWithin is how long a match left for another one is kept, overFor
+// how long a match that was won stays over: highlights come up all evening,
+// but the same players may meet again another day.
+const (
+	resumeWithin = 30 * time.Minute
+	overFor      = 12 * time.Hour
+)
+
+// current is the match of the current pair, to be saved.
+func (t *Tracker) current() savedMatch {
+	s := t.S
+	s.Names = t.pair // the board already shows the next pair
+	return savedMatch{pair: t.pair, s: s, legsPerSet: t.legsPerSet, behind: t.behind, at: t.now(),
+		over: t.over, inSets: t.known[key("sets", 0)]}
+}
+
+// back says whether the saved match is the one of the given pair and
+// recent enough to go on.
+func (m savedMatch) back(pair [2]string, now time.Time) bool {
+	keep := resumeWithin
+	if m.over {
+		keep = overFor
+	}
+	return m.pair == pair && now.Sub(m.at) < keep
+}
 
 // recapWindow is how long a match first seen part-way through stays muted.
 // A look back at earlier matches shows each one's scoreboard for a few
@@ -354,7 +382,74 @@ var (
 
 // Update feeds one frame and returns the events it completed.
 func (t *Tracker) Update(r Reading) []Event {
+	if t.over && t.afterMatch(r) {
+		t.Rejected = false
+		return t.phase(r)
+	}
 	return t.muteRecap(t.update(r))
+}
+
+// afterMatch says whether a frame after the end of a match shows nothing
+// new. Between two matches the broadcast repeats legs of the one just won;
+// they must neither count nor set off effects, and the result stays. It
+// ends when another pair of players shows up, or when the board goes past
+// the final score: then the match was not over (a misread format).
+func (t *Tracker) afterMatch(r Reading) bool {
+	seen := [2]bool{}
+	for p, n := range r.Names {
+		seen[p] = n != "" && t.stable(key("name", p), n)
+	}
+	if seen[0] && seen[1] && t.otherPair(r) {
+		return false
+	}
+	board := r.Legs
+	if t.known[key("sets", 0)] {
+		board = r.Sets
+	}
+	for p, v := range board {
+		k := key("past", p)
+		if v == nil {
+			continue
+		}
+		if *v <= t.score(p) {
+			delete(t.blockedCount, k)
+		} else if t.resyncCount(k, *v) {
+			t.over = false
+			t.S.Phase = PhasePlaying
+			return false
+		}
+	}
+	t.firstRead(r)
+	return true
+}
+
+// firstRead notes the numbers of a frame without taking them over, so that
+// the next frame confirms them.
+func (t *Tracker) firstRead(r Reading) {
+	for p := 0; p < 2; p++ {
+		t.confirmNum(key("sets", p), r.Sets[p])
+		t.confirmNum(key("legs", p), r.Legs[p])
+		t.confirmNum(key("score", p), r.Scores[p])
+	}
+}
+
+// otherPair says whether a frame names two other players than the current
+// match.
+func (t *Tracker) otherPair(r Reading) bool {
+	return t.pair != [2]string{} && r.Names[0] != "" && r.Names[1] != "" &&
+		r.Names[0] != t.pair[0] && r.Names[1] != t.pair[1]
+}
+
+// endMatch closes the match once the winning frame is worked through.
+func (t *Tracker) endMatch(r Reading) {
+	t.over = true
+	for p, v := range r.Scores {
+		if v != nil && startScores[*v] {
+			t.S.Scores[p] = *v
+		}
+	}
+	t.S.OnFinish, t.S.Finish, t.chance = [2]bool{}, [2]string{}, [2]string{}
+	t.lastOverlay = t.now()
 }
 
 // muteRecap drops the game events of a match seen for less than
@@ -423,7 +518,8 @@ func (t *Tracker) update(r Reading) []Event {
 		} else {
 			prev := t.saved
 			if t.pair != ([2]string{}) {
-				t.saved = savedMatch{pair: t.pair, s: t.S, legsPerSet: t.legsPerSet, behind: t.behind, at: t.now()}
+				t.saved = t.current()
+				t.over = false
 				t.S = State{Names: s.Names, LastThrower: -1}
 				t.known = map[string]bool{}
 				t.lastLow = [2]int{}
@@ -434,19 +530,32 @@ func (t *Tracker) update(r Reading) []Event {
 			}
 			t.pair = s.Names
 			s.Phase = PhasePlaying
-			if prev.pair == s.Names && t.now().Sub(prev.at) < resumeWithin {
+			if prev.back(s.Names, t.now()) {
 				// Back from a look at another match: the match goes on
 				// with its counts. The scoreboard values are taken as they
 				// are (nothing is known), so the visits missed in between
 				// give no events.
 				t.S, t.legsPerSet, t.behind = prev.s, prev.legsPerSet, prev.behind
 				t.S.Phase = PhasePlaying
-				t.saved = savedMatch{}
+				if prev.over {
+					// Highlights of a match already won.
+					t.over = true
+					t.known[key("sets", 0)], t.known[key("sets", 1)] = prev.inSets, prev.inSets
+					t.S.Phase = PhaseFinished
+					return append(ev, t.phase(r)...)
+				}
 			} else {
 				t.recapSince = t.now()
 				ev = append(ev, Event{Type: EvStarted, Player: s.Names[0] + " vs " + s.Names[1]})
 			}
 		}
+	}
+
+	if t.otherPair(r) {
+		// The names are not confirmed yet, but these numbers belong to
+		// another match: one frame can be enough for a leg or a 180.
+		t.firstRead(r)
+		return append(ev, t.phase(r)...)
 	}
 
 	// Sets and legs first: a checkout shows up as a leg change together with
@@ -730,6 +839,9 @@ func (t *Tracker) update(r Reading) []Event {
 		t.tileShown = shown
 	}
 	ev = append(ev, t.finishes()...)
+	if s.Phase == PhaseFinished && (decided[0] == LegMatch || decided[1] == LegMatch) {
+		t.endMatch(r)
+	}
 	return append(ev, t.phase(r)...)
 }
 

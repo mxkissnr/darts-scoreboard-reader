@@ -54,12 +54,17 @@ func (t *Tracker) phase(r Reading) []Event {
 		s.Phase = PhaseAdvert
 		return []Event{{Type: EvAdvert}}
 	}
+	// A match that was won stays finished while its highlights are on.
+	playing, pause := PhasePlaying, PhaseBreak
+	if t.over {
+		playing, pause = PhaseFinished, PhaseFinished
+	}
 	switch s.Phase {
 	case PhaseOff:
 		// The scoreboard alone means a match is on, even before both names
 		// are read (the app may start mid-match).
 		if r.Overlay {
-			s.Phase = PhasePlaying
+			s.Phase = playing
 		}
 	case PhasePlaying:
 		if !r.Overlay && t.now().Sub(t.lastOverlay) > breakAfter {
@@ -69,11 +74,11 @@ func (t *Tracker) phase(r Reading) []Event {
 	case PhaseAdvert:
 		// Back to the match, or to a break until the scoreboard returns.
 		if t.overlayRun >= 2 {
-			s.Phase = PhasePlaying
+			s.Phase = playing
 			return []Event{{Type: EvAdvertEnd}}
 		}
 		if t.logoBack >= 2 {
-			s.Phase = PhaseBreak
+			s.Phase = pause
 			return []Event{{Type: EvAdvertEnd}}
 		}
 	case PhaseBreak:

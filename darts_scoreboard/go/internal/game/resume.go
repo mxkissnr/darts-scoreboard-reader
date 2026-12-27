@@ -9,6 +9,9 @@ type Snapshot struct {
 	LegsPerSet int       `json:"legs_per_set"`
 	Behind     [2]int    `json:"behind"`
 	At         time.Time `json:"at"` // when the scoreboard was last seen
+	// Over says the match is won; InSets that its score is in sets.
+	Over   bool `json:"over"`
+	InSets bool `json:"in_sets"`
 }
 
 // Snapshot returns the current match; ok is false while there is none.
@@ -16,7 +19,7 @@ func (t *Tracker) Snapshot() (s Snapshot, ok bool) {
 	if t.pair == ([2]string{}) {
 		return s, false
 	}
-	return Snapshot{t.S, t.legsPerSet, t.behind, t.lastOverlay}, true
+	return Snapshot{t.S, t.legsPerSet, t.behind, t.lastOverlay, t.over, t.known[key("sets", 0)]}, true
 }
 
 // Resume offers a match from before a restart. Like a match that was left
@@ -26,7 +29,7 @@ func (t *Tracker) Resume(s Snapshot) {
 	if s.LegsPerSet < 1 || s.LegsPerSet > maxCount {
 		return
 	}
-	t.saved = savedMatch{pair: s.State.Names, s: s.State, legsPerSet: s.LegsPerSet, behind: s.Behind, at: s.At}
+	t.saved = savedMatch{pair: s.State.Names, s: s.State, legsPerSet: s.LegsPerSet, behind: s.Behind, at: s.At, over: s.Over, inSets: s.InSets}
 }
 
 // MatchScore is the match score: sets, or legs when the board shows no sets.

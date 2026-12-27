@@ -2,6 +2,12 @@
 
 Versions below 1.0.0 are work in progress: entities, events and options can still change.
 
+## 0.10.1
+
+- **Highlights after a match no longer set off effects or count for the statistics: once a match is won, its result stays until the next two players show up, also after adverts and a restart. Highlights of a finished match during the next one are silent as well.**
+- **The win chance is more careful early in a match: a few good visits no longer look like a decided match.**
+- **The first frame of another match is no longer counted for the match before it.**
+
 ## 0.10.0
 
 - **Live win chance: two new sensors show how likely each player is to win the match, worked out after every visit from the score, sets, legs, throwing order and both averages. It is an estimate from a simple model.**
